@@ -1,0 +1,21 @@
+Job keywords: "SQL", "Power BI", "stakeholder reporting", "data cleaning", "Excel"
+
+Profile role as the candidate wrote it:
+Sales Operations Assistant, Metro Foods, Lahore, Jan 2023 to Present
+"I make weekly sales reports in excel for the managers. I also cleaned up the customer list which had lots of duplicates. Learned SQL and now pull data from the database myself. Made a dashboard in power bi that area managers use."
+
+Resume output for that role:
+{
+  "role": "Sales Operations Assistant",
+  "company": "Metro Foods",
+  "location": "Lahore",
+  "dates": "Jan 2023 to Present",
+  "bullets": [
+    "Built a Power BI dashboard that area managers use to track sales by region",
+    "Wrote SQL queries to pull sales data directly from the company database, removing the wait for IT extracts",
+    "Produced weekly stakeholder reporting in Excel for the sales management team",
+    "Led data cleaning of the customer list, removing duplicate records"
+  ]
+}
+
+Notice: every bullet is a fact the candidate gave, the job's keywords are used word for word, the most relevant bullet comes first, and no numbers were invented.

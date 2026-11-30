@@ -1,0 +1,116 @@
+[
+  {
+    "id": "data-analyst",
+    "label": "Junior Data Analyst",
+    "profile": {
+      "fullName": "Ayesha Khan",
+      "email": "ayesha.khan@example.com",
+      "phone": "+92 300 1234567",
+      "location": "Islamabad, Pakistan",
+      "links": "linkedin.com/in/ayesha-khan-example",
+      "summary": "Fresh computer science graduate who enjoys turning messy data into reports people actually use.",
+      "skills": "Python, pandas, SQL, Excel, Power BI, data cleaning, matplotlib, statistics, communication",
+      "experience": [
+        {
+          "role": "Data Analysis Intern",
+          "company": "UrbanPlot Analytics",
+          "location": "Islamabad",
+          "dates": "Jun 2025 to Sep 2025",
+          "description": "Cleaned property listing data in pandas, removed duplicates and fixed wrong prices. Wrote SQL queries to pull monthly listing counts by city. Made a Power BI dashboard for the sales team showing price trends in 5 cities. Presented findings to my manager every Friday."
+        },
+        {
+          "role": "Teaching Assistant",
+          "company": "Northern Valley University",
+          "location": "Mansehra",
+          "dates": "Feb 2024 to Jun 2025",
+          "description": "Helped 60 students with lab work in the Introduction to Statistics course. Marked weekly assignments and ran revision sessions before exams."
+        }
+      ],
+      "education": [
+        {
+          "degree": "BS Computer Science",
+          "institution": "Northern Valley University",
+          "dates": "2021 to 2025",
+          "details": "Final year project on predicting student dropout with machine learning."
+        }
+      ]
+    },
+    "jobAd": "Junior Data Analyst\nTechNova Solutions, Islamabad (On-site)\n\nAbout the role\nTechNova Solutions builds reporting tools for retail chains across Pakistan. We are looking for a Junior Data Analyst to join our analytics team and help our clients understand their sales.\n\nResponsibilities\n- Collect, clean and validate data from client point of sale systems\n- Write SQL queries to extract and combine data from multiple tables\n- Build and maintain dashboards in Power BI\n- Prepare weekly reports and present insights to client stakeholders\n- Work with senior analysts on ad hoc analysis requests\n\nRequirements\n- Bachelor's degree in Computer Science, Statistics or a related field\n- Strong SQL skills\n- Experience with Power BI or Tableau\n- Working knowledge of Python (pandas) for data cleaning\n- Good written and verbal communication in English\n- 0 to 1 year of experience; internships count\n\nNice to have\n- Experience with retail or sales data\n- Knowledge of DAX\n- Familiarity with Git\n\nWe offer a market competitive salary, medical cover and a structured training program."
+  },
+  {
+    "id": "frontend-dev",
+    "label": "Frontend Developer (React)",
+    "profile": {
+      "fullName": "Bilal Ahmed",
+      "email": "bilal.ahmed@example.com",
+      "phone": "+92 321 7654321",
+      "location": "Lahore, Pakistan",
+      "links": "github.com/bilal-ahmed-example",
+      "summary": "",
+      "skills": "JavaScript, TypeScript, React, Next.js, Tailwind CSS, HTML, CSS, REST APIs, Git, Figma",
+      "experience": [
+        {
+          "role": "Frontend Developer",
+          "company": "PixelCraft Studio",
+          "location": "Lahore",
+          "dates": "Mar 2023 to Present",
+          "description": "Build client websites and dashboards in React and Next.js with Tailwind. Turned Figma designs into responsive pages. Connected the frontend to REST APIs built by the backend team. Cut page load time of the main client dashboard by about 40% by splitting code and lazy loading charts. Review pull requests from 2 junior developers."
+        },
+        {
+          "role": "Web Development Intern",
+          "company": "CodeNest Labs",
+          "location": "Lahore",
+          "dates": "Jul 2022 to Dec 2022",
+          "description": "Fixed UI bugs in an internal React app. Wrote unit tests with Jest for form components."
+        }
+      ],
+      "education": [
+        {
+          "degree": "BS Software Engineering",
+          "institution": "Ravi Institute of Technology",
+          "dates": "2018 to 2022",
+          "details": ""
+        }
+      ]
+    },
+    "jobAd": "Frontend Engineer (React)\nCartly, Remote (Pakistan)\n\nCartly is an ecommerce platform used by more than 4,000 small online stores. Our frontend team owns the merchant dashboard that store owners use every day to manage orders and products.\n\nWhat you will do\n- Build new features for the merchant dashboard using React and TypeScript\n- Turn Figma designs into accessible, responsive components\n- Improve performance and Core Web Vitals of our main pages\n- Write unit and integration tests\n- Take part in code reviews and help junior engineers grow\n\nWhat we are looking for\n- 2+ years of professional experience with React\n- Strong TypeScript skills\n- Experience consuming REST APIs\n- Experience with testing tools such as Jest or React Testing Library\n- Understanding of web accessibility (WCAG)\n\nBonus points\n- Next.js experience\n- Experience with design systems or Storybook\n- GraphQL\n\nFully remote within Pakistan, flexible hours, yearly learning budget."
+  },
+  {
+    "id": "marketing",
+    "label": "Digital Marketing Executive",
+    "profile": {
+      "fullName": "Hamza Ali",
+      "email": "hamza.ali@example.com",
+      "phone": "+92 333 9876543",
+      "location": "Karachi, Pakistan",
+      "links": "",
+      "summary": "Marketer with three years of hands on social media and ads work for local brands.",
+      "skills": "Facebook Ads, Instagram marketing, Google Ads, Canva, content writing, Meta Business Suite, Google Analytics, copywriting, Urdu and English",
+      "experience": [
+        {
+          "role": "Social Media Executive",
+          "company": "Chai Shai Cafe",
+          "location": "Karachi",
+          "dates": "Jan 2023 to Present",
+          "description": "Run the Instagram and Facebook pages for 3 branches. Plan the monthly content calendar and design posts in Canva. Run Facebook Ads for new menu launches with a monthly budget of 150,000 PKR. Grew Instagram followers from 8,000 to 31,000 in two years. Track results in Meta Business Suite and send a monthly report to the owner."
+        },
+        {
+          "role": "Marketing Assistant",
+          "company": "Rang Textiles",
+          "location": "Karachi",
+          "dates": "Aug 2021 to Dec 2022",
+          "description": "Wrote product descriptions for the online store. Helped set up Google Ads search campaigns for the summer lawn sale. Collected weekly website traffic numbers from Google Analytics."
+        }
+      ],
+      "education": [
+        {
+          "degree": "BBA Marketing",
+          "institution": "Karachi School of Business",
+          "dates": "2017 to 2021",
+          "details": ""
+        }
+      ]
+    },
+    "jobAd": "Digital Marketing Executive\nFreshBasket Grocery, Karachi\n\nFreshBasket delivers groceries across Karachi within 60 minutes. We are growing fast and need a Digital Marketing Executive to drive orders through paid and organic channels.\n\nKey responsibilities\n- Plan, launch and optimise paid campaigns on Meta (Facebook and Instagram) and Google Ads\n- Manage a monthly ad budget and report on cost per order and return on ad spend (ROAS)\n- Create a content calendar and produce engaging posts and short videos\n- Track performance in Google Analytics 4 and share weekly reports\n- Work with the design team on creatives for seasonal campaigns such as Ramadan and Eid\n\nRequirements\n- 2 to 4 years of experience in digital marketing\n- Hands on experience with Meta Ads Manager and Google Ads\n- Strong copywriting skills in English and Urdu\n- Experience with Google Analytics 4\n- Data driven mindset\n\nPreferred\n- Experience in food, grocery or ecommerce\n- Basic video editing skills\n\nSalary range PKR 120,000 to 160,000 per month plus fuel allowance."
+  }
+]

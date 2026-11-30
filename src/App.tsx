@@ -1,0 +1,326 @@
+import { useEffect, useRef, useState } from "react";
+import samples from "../examples/samples.json";
+import { CoverLetterDoc, ResumeDoc } from "./components/Documents";
+import MatchPanel from "./components/MatchPanel";
+import ProfileForm from "./components/ProfileForm";
+import { coverLetterToPlainText, downloadText, resumeToPlainText, slug } from "./lib/text";
+import { emptyProfile, type Creativity, type GenerateResult, type Profile, type Tone } from "./types";
+
+type Tab = "resume" | "coverLetter";
+const DRAFT_KEY = "careerbridge-draft-v1";
+
+const TONES: { id: Tone; label: string; hint: string }[] = [
+  { id: "formal", label: "Formal", hint: "Banks, government, large companies" },
+  { id: "friendly", label: "Friendly", hint: "Startups, agencies, small teams" },
+  { id: "confident", label: "Confident", hint: "Sales and senior roles" },
+];
+const CREATIVITY: { id: Creativity; label: string }[] = [
+  { id: "focused", label: "Close to my words" },
+  { id: "balanced", label: "Balanced" },
+  { id: "creative", label: "More creative" },
+];
+
+function loadDraft(): { profile: Profile; jobAd: string } | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function App() {
+  const draft = useRef(loadDraft()).current;
+  const [profile, setProfile] = useState<Profile>(draft?.profile ?? emptyProfile());
+  const [jobAd, setJobAd] = useState(draft?.jobAd ?? "");
+  const [tone, setTone] = useState<Tone>("formal");
+  const [creativity, setCreativity] = useState<Creativity>("balanced");
+  const [result, setResult] = useState<GenerateResult | null>(null);
+  const [usedProfile, setUsedProfile] = useState<Profile | null>(null);
+  const [tab, setTab] = useState<Tab>("resume");
+  const [busy, setBusy] = useState<null | "all" | Tab>(null);
+  const [stage, setStage] = useState("");
+  const [error, setError] = useState<{ message: string; field?: string } | null>(null);
+  const [highlight, setHighlight] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const workspaceRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ profile, jobAd }));
+    } catch {
+      /* private mode or storage full: drafts are a convenience only */
+    }
+  }, [profile, jobAd]);
+
+  function loadSample(id: string) {
+    const s = samples.find((x) => x.id === id);
+    if (!s) return;
+    setProfile(structuredClone(s.profile) as Profile);
+    setJobAd(s.jobAd);
+    setResult(null);
+    setError(null);
+  }
+
+  async function generate(parts: Tab[]) {
+    setBusy(parts.length === 2 ? "all" : parts[0]);
+    setError(null);
+    const reuse = result && parts.length === 1 ? result.analysis : undefined;
+    setStage(reuse ? "Rewriting" : "Reading the job ad");
+    const timer = reuse ? undefined : setTimeout(() => setStage("Writing your resume and cover letter"), 3500);
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile, jobAd, tone, creativity, parts, analysis: reuse }),
+      });
+      const data = await res.json().catch(() => ({ error: "The server sent an unexpected answer." }));
+      if (!res.ok) throw Object.assign(new Error(data.error), { field: data.field });
+      const next = data as GenerateResult;
+      setResult((prev) =>
+        prev && reuse
+          ? {
+              ...prev,
+              resume: next.resume ?? prev.resume,
+              coverLetter: next.coverLetter ?? prev.coverLetter,
+              checks: {
+                resumeWarnings: next.resume ? next.checks.resumeWarnings : prev.checks.resumeWarnings,
+                coverLetterWarnings: next.coverLetter ? next.checks.coverLetterWarnings : prev.checks.coverLetterWarnings,
+                resumeKeywords: next.checks.resumeKeywords ?? prev.checks.resumeKeywords,
+                coverLetterKeywords: next.checks.coverLetterKeywords ?? prev.checks.coverLetterKeywords,
+                coverLetterWords: next.checks.coverLetterWords ?? prev.checks.coverLetterWords,
+              },
+              meta: next.meta,
+            }
+          : next,
+      );
+      setUsedProfile(profile);
+      if (!reuse) setTab("resume");
+      if (window.matchMedia("(max-width: 980px)").matches)
+        requestAnimationFrame(() => workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    } catch (err) {
+      const e = err as Error & { field?: string };
+      setError({ message: e.message || "Could not reach the server. Check your connection.", field: e.field });
+    } finally {
+      clearTimeout(timer);
+      setBusy(null);
+    }
+  }
+
+  const doc = result && usedProfile ? (tab === "resume" ? result.resume : result.coverLetter) : null;
+  const keywords = highlight && result ? result.analysis.keywords : [];
+
+  function plainText() {
+    if (!result || !usedProfile) return "";
+    return tab === "resume" && result.resume
+      ? resumeToPlainText(result.resume, usedProfile)
+      : result.coverLetter
+        ? coverLetterToPlainText(result.coverLetter, usedProfile)
+        : "";
+  }
+
+  function fileBase() {
+    const what = tab === "resume" ? "resume" : "cover-letter";
+    return `${slug(usedProfile?.fullName ?? "")}-${what}-${slug(result?.analysis.job_title ?? "")}`;
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(plainText());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError({ message: "Your browser blocked copying. Use Download .txt instead." });
+    }
+  }
+
+  function printPdf() {
+    const title = document.title;
+    document.title = fileBase();
+    window.print();
+    document.title = title;
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <img src="/favicon.svg" alt="" width={28} height={28} />
+          <span>
+            CareerBridge <em>AI</em>
+          </span>
+        </div>
+        <p className="tagline">A resume and cover letter written for the job you are applying to.</p>
+      </header>
+
+      <main className="layout">
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            generate(["resume", "coverLetter"]);
+          }}
+        >
+          <div className="samples">
+            <span>Try a sample:</span>
+            {samples.map((s) => (
+              <button type="button" key={s.id} className="btn-chip" onClick={() => loadSample(s.id)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <h2 className="step">
+            <span>1</span> Your details
+          </h2>
+          <ProfileForm profile={profile} onChange={setProfile} invalidField={error?.field} />
+
+          <h2 className="step">
+            <span>2</span> The job
+          </h2>
+          <div className="field">
+            <label htmlFor="jobAd">
+              Job advertisement<span className="req"> required</span>
+            </label>
+            <textarea
+              id="jobAd"
+              rows={10}
+              value={jobAd}
+              aria-invalid={error?.field === "jobAd" || undefined}
+              onChange={(e) => setJobAd(e.target.value)}
+              placeholder="Paste the full job ad: title, company, responsibilities and requirements."
+            />
+            <p className="hint">{jobAd.trim().length} characters. Paste the whole ad, not just the title.</p>
+          </div>
+
+          <h2 className="step">
+            <span>3</span> Style
+          </h2>
+          <div className="field">
+            <span className="label" id="tone-label">
+              Tone
+            </span>
+            <div className="segmented" role="radiogroup" aria-labelledby="tone-label">
+              {TONES.map((t) => (
+                <button type="button" role="radio" aria-checked={tone === t.id} key={t.id} onClick={() => setTone(t.id)} title={t.hint}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <p className="hint">{TONES.find((t) => t.id === tone)?.hint}</p>
+          </div>
+          <div className="field">
+            <span className="label" id="cr-label">
+              Wording
+            </span>
+            <div className="segmented" role="radiogroup" aria-labelledby="cr-label">
+              {CREATIVITY.map((c) => (
+                <button type="button" role="radio" aria-checked={creativity === c.id} key={c.id} onClick={() => setCreativity(c.id)}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="submit-bar">
+            <button className="btn-primary" type="submit" disabled={busy !== null}>
+              {busy === "all" ? "Writing..." : result ? "Write both again" : "Write my resume and cover letter"}
+            </button>
+            {error && (
+              <p className="error" role="alert">
+                {error.message}
+              </p>
+            )}
+          </div>
+        </form>
+
+        <section className="workspace" ref={workspaceRef} aria-live="polite" aria-busy={busy !== null}>
+          {!result && !busy && (
+            <div className="empty">
+              <div className="ghost" aria-hidden="true">
+                <span className="g-name" />
+                <span className="g-line short" />
+                <span className="g-rule" />
+                <span className="g-line">
+                  Built <mark>Power BI</mark> dashboards and wrote <mark>SQL</mark> queries
+                </span>
+                <span className="g-line">
+                  Led <mark>data cleaning</mark> for the sales team
+                </span>
+                <span className="g-line faint" />
+                <span className="g-line faint short" />
+              </div>
+              <h2>Your documents appear here</h2>
+              <p>
+                Fill in your details, paste a job ad and press <strong>Write my resume and cover letter</strong>. The app reads the ad,
+                picks the keywords the employer's software looks for, and writes both documents around your real experience.
+              </p>
+              <p className="muted small">Your details are sent to Google Gemini only to write the documents and are not stored by this app. Your draft stays in this browser.</p>
+            </div>
+          )}
+
+          {busy === "all" && (
+            <div className="empty loading">
+              <div className="bar" aria-hidden="true" />
+              <p>{stage}...</p>
+              <p className="muted small">This usually takes 10 to 20 seconds.</p>
+            </div>
+          )}
+
+          {result && usedProfile && busy !== "all" && (
+            <>
+              <div className="toolbar">
+                <div className="tabs" role="tablist">
+                  <button role="tab" aria-selected={tab === "resume"} onClick={() => setTab("resume")}>
+                    Resume
+                  </button>
+                  <button role="tab" aria-selected={tab === "coverLetter"} onClick={() => setTab("coverLetter")}>
+                    Cover letter
+                  </button>
+                </div>
+                <div className="actions">
+                  <label className="toggle">
+                    <input type="checkbox" checked={highlight} onChange={(e) => setHighlight(e.target.checked)} />
+                    Mark keywords
+                  </label>
+                  <button className="btn-ghost" onClick={() => generate([tab])} disabled={busy !== null}>
+                    {busy === tab ? "Rewriting..." : `Try again (${tone})`}
+                  </button>
+                  <button className="btn-ghost" onClick={copy}>
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                  <button className="btn-ghost" onClick={() => downloadText(`${fileBase()}.txt`, plainText())}>
+                    Download .txt
+                  </button>
+                  <button className="btn-dark" onClick={printPdf}>
+                    Download PDF
+                  </button>
+                </div>
+              </div>
+
+              <MatchPanel
+                analysis={result.analysis}
+                coverage={tab === "resume" ? result.checks.resumeKeywords : result.checks.coverLetterKeywords}
+                gaps={tab === "resume" ? (result.resume?.gaps ?? []) : []}
+                warnings={tab === "resume" ? result.checks.resumeWarnings : result.checks.coverLetterWarnings}
+                label={tab === "resume" ? "resume" : "letter"}
+              />
+
+              <div className={`sheet ${busy === tab ? "dim" : ""}`} id="print-area">
+                {doc && tab === "resume" && result.resume && <ResumeDoc resume={result.resume} profile={usedProfile} keywords={keywords} />}
+                {doc && tab === "coverLetter" && result.coverLetter && (
+                  <CoverLetterDoc letter={result.coverLetter} profile={usedProfile} keywords={keywords} />
+                )}
+              </div>
+              <p className="meta muted small">
+                Tone {result.meta.tone}, temperature {result.meta.temperature}, written in {(result.meta.ms / 1000).toFixed(1)} s.
+                {tab === "coverLetter" && result.checks.coverLetterWords ? ` ${result.checks.coverLetterWords} words.` : ""} Read it
+                through before you send it.
+              </p>
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

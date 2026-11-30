@@ -1,0 +1,52 @@
+import { runChecks } from "./checks.js";
+import { buildAnalysisPrompt, buildCoverLetterPrompt, buildResumePrompt, loadPrompt } from "./prompts.js";
+import { CREATIVITY, analysisSchema, coverLetterSchema, jsonSchemas, resumeSchema } from "./schemas.js";
+import { ModelError } from "./gemini.js";
+
+function validate(schema, data, what) {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) throw new ModelError(`The model's ${what} did not have the expected shape. Try again.`);
+  return parsed.data;
+}
+
+/**
+ * Step 1 reads the job ad (low temperature, it is extraction).
+ * Step 2 writes the resume and cover letter in parallel at the chosen temperature.
+ */
+export async function generateDocuments(req, generate) {
+  const system = loadPrompt("system.txt");
+  const started = Date.now();
+
+  const analysis =
+    req.analysis ??
+    validate(
+      analysisSchema,
+      await generate({ system, prompt: buildAnalysisPrompt(req.jobAd), schema: jsonSchemas.analysis, temperature: 0.2 }),
+      "job analysis",
+    );
+
+  const temperature = CREATIVITY[req.creativity];
+  const ctx = { profile: req.profile, analysis, tone: req.tone };
+  const want = new Set(req.parts);
+
+  const [resume, coverLetter] = await Promise.all([
+    want.has("resume")
+      ? generate({ system, prompt: buildResumePrompt(ctx), schema: jsonSchemas.resume, temperature }).then((r) =>
+          validate(resumeSchema, r, "resume"),
+        )
+      : null,
+    want.has("coverLetter")
+      ? generate({ system, prompt: buildCoverLetterPrompt(ctx), schema: jsonSchemas.coverLetter, temperature }).then((r) =>
+          validate(coverLetterSchema, r, "cover letter"),
+        )
+      : null,
+  ]);
+
+  return {
+    analysis,
+    resume,
+    coverLetter,
+    checks: runChecks({ analysis, resume, coverLetter, profile: req.profile }),
+    meta: { tone: req.tone, creativity: req.creativity, temperature, ms: Date.now() - started },
+  };
+}

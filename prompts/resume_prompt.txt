@@ -1,0 +1,31 @@
+Write a one page resume for this candidate, tailored to the job below.
+
+Before writing, plan silently:
+1. For every must have requirement, find the evidence in the profile, if any.
+2. Decide which job keywords the profile honestly supports. Those keywords must appear, word for word, in the summary, skills or bullets.
+3. Order the skills so the ones the job asks for come first. Keep the candidate's other relevant skills after them.
+4. Rewrite each role's description into 2 to 5 bullets. Put the bullets that match the job first. Keep numbers only if the candidate gave them.
+
+Then write:
+- headline: the target job title, or the closest honest title for the candidate.
+- summary: 2 or 3 sentences that connect the candidate's real experience to this job.
+- skills: up to 14 items.
+- experience: every role from the profile, most recent first, with the company, dates and location exactly as given.
+- education: every entry from the profile, as given.
+- keywords_used: the job keywords you placed in the resume, spelled as in the ad.
+- gaps: requirements from the job that the profile does not support, written as short advice to the candidate. Empty list if there are none.
+
+Tone for the summary and bullets: {{toneGuide}}
+
+Here is an example of the style and level of detail wanted. It is about a different person and job. Do not copy its facts.
+<example>
+{{fewShot}}
+</example>
+
+<job_analysis>
+{{analysis}}
+</job_analysis>
+
+<profile>
+{{profile}}
+</profile>

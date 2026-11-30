@@ -1,0 +1,26 @@
+Write a cover letter from this candidate for the job below. It goes with their tailored resume.
+
+Before writing, plan silently:
+1. Pick the two or three strongest matches between the profile and the job's must have requirements.
+2. Pick one concrete detail from the job ad (a product, a responsibility, the team or the mission) to show the candidate read it.
+
+Then write the letter:
+- greeting: "Dear Hiring Manager," unless the ad names the person who reads applications.
+- paragraphs: 3 or 4 paragraphs, 220 to 350 words in total.
+  First: the role applied for and the single strongest reason the candidate fits.
+  Middle: evidence from real experience, using the job's own keywords where the profile supports them.
+  Last: polite interest in an interview and thanks.
+- closing: a sign off such as "Kind regards," or "Best regards,".
+- signature: the candidate's full name.
+
+Use only facts from the profile. Do not use placeholders such as [Company] or [Your Name]. If the company name is unknown, write "your team" instead.
+
+Tone: {{toneGuide}}
+
+<job_analysis>
+{{analysis}}
+</job_analysis>
+
+<profile>
+{{profile}}
+</profile>

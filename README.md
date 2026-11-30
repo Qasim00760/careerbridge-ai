@@ -1,0 +1,87 @@
+# CareerBridge AI
+
+A web app that reads a job advertisement and writes a resume and cover letter matched to that job, using only the facts the candidate enters. Built for job seekers who apply to many roles and for job boards, recruitment agencies and career coaches who prepare applications at volume.
+
+## Live Demo
+
+https://careerbridge-ai.vercel.app
+
+## Tech Stack
+
+- Node.js and Express for the API
+- Google Gemini through the `@google/genai` SDK, with JSON schema output
+- React, TypeScript and Vite for the web app
+- Zod for request and response validation
+- Vitest and Supertest for tests
+- Vercel for hosting (static site plus one serverless function)
+
+## Getting Started
+
+```bash
+git clone https://github.com/Qasim00760/careerbridge-ai.git
+cd careerbridge-ai
+npm install
+cp .env.example .env        # then put your Gemini key in .env
+npm run dev                 # web app on http://localhost:5173, API on port 3001
+```
+
+Other commands:
+
+```bash
+npm test                    # unit and API tests, no API key needed
+npm run build && npm start  # production build served by Express on port 3001
+```
+
+## Environment Variables
+
+| Key | Example | Required |
+|---|---|---|
+| `GEMINI_API_KEY` | `AIza...` from [Google AI Studio](https://aistudio.google.com/apikey) | Yes |
+| `GEMINI_MODEL` | `gemini-flash-latest` | No |
+| `PORT` | `3001` | No |
+
+## Screenshots
+
+![Resume tailored to a Junior Data Analyst job, with matched keywords marked](docs/screenshots/app.png)
+
+## How It Works
+
+Each request makes three model calls. The prompts are plain text files in `prompts/`, so they can be read and changed without touching code.
+
+1. **Read the job ad** (`analyze_job_prompt.txt`, temperature 0.2). The model extracts the title, company, must have and nice to have requirements, and the keywords an applicant tracking system would scan for, copied exactly as written in the ad.
+2. **Write the resume** (`resume_prompt.txt`) and **the cover letter** (`cover_letter_prompt.txt`) in parallel, at the temperature the user picks: 0.3, 0.7 or 1.0.
+
+Prompting techniques used:
+
+| Technique | Where |
+|---|---|
+| System prompt kept separate from user input | `system.txt` holds the rules; profile and job ad are wrapped in `<profile>` and `<job_ad>` tags and treated as data |
+| Role prompting | The model acts as a senior career coach and ATS specialist |
+| Few shot prompting | `few_shot_resume.txt` shows one rewritten job with keywords used word for word |
+| Step by step planning | Each prompt asks the model to map requirements to evidence before writing |
+| Fixed output shape | Gemini returns JSON that matches a schema; Zod validates it again on the server |
+| Temperature control | Low for extraction, user chosen for writing |
+
+After writing, the server checks every result without another model call:
+
+- **Keyword coverage**: which job keywords appear word for word in the resume and in the letter. Matched keywords are marked in the document.
+- **Invented facts**: any employer or school that is not in the user's profile is flagged.
+- **Placeholders and length**: text such as `[Company]`, and letters under 150 or over 450 words.
+- **Gaps**: requirements the profile does not support are listed as advice, not written into the resume.
+
+The user can switch tone (formal, friendly, confident) and rewrite one document without reading the job ad again. Results can be copied, downloaded as text, or saved as a PDF through the browser's print dialog.
+
+## Project Structure
+
+```
+api/index.js           Vercel serverless entry for the Express app
+server/app.js          routes, validation, rate limit
+server/pipeline.js     the three step generation flow
+server/gemini.js       Gemini client, retries, error messages
+server/checks.js       keyword coverage and fact checks
+server/prompts.js      loads and fills the prompt templates
+prompts/               system, job analysis, resume, cover letter and few shot prompts
+src/                   React app
+examples/              sample profiles and job ads, and example results
+tests/                 Vitest tests
+```
