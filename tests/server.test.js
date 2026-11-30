@@ -3,7 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp, rateLimit } from "../server/app.js";
 import { inventedEntries, keywordCoverage, runChecks } from "../server/checks.js";
-import { cleanSchema, pickFlashModel } from "../server/gemini.js";
+import { cleanSchema, createGeminiGenerator, pickFlashModel, rankFlashModels } from "../server/gemini.js";
 import { buildCoverLetterPrompt, buildResumePrompt, fillTemplate, profileToText } from "../server/prompts.js";
 import { jsonSchemas, profileSchema } from "../server/schemas.js";
 
@@ -111,6 +111,43 @@ describe("model fallback", () => {
   it("picks the newest plain Flash model", () => {
     const names = ["models/gemini-2.5-flash", "models/gemini-3.6-flash", "models/gemini-3.6-flash-lite", "models/gemini-3.6-pro", "models/gemini-3.10-flash-image"];
     expect(pickFlashModel(names)).toBe("gemini-3.6-flash");
+  });
+
+  it("ranks plain Flash, then Flash Lite", () => {
+    expect(rankFlashModels(["models/gemini-3.6-flash-lite", "models/gemini-3.5-flash", "models/gemini-3.8-flash"])).toEqual([
+      "gemini-3.8-flash",
+      "gemini-3.5-flash",
+      "gemini-3.6-flash-lite",
+    ]);
+  });
+
+  it("moves to the next model when one is missing or overloaded, then sticks with it", async () => {
+    const err = (status) => Object.assign(new Error(`e${status}`), { status });
+    const tried = [];
+    const client = {
+      models: {
+        list: async () => ["gemini-3.8-flash", "gemini-3.6-flash"].map((name) => ({ name: `models/${name}`, supportedActions: ["generateContent"] })),
+        generateContent: async ({ model }) => {
+          tried.push(model);
+          if (model === "gemini-flash-latest") throw err(404);
+          if (model === "gemini-3.8-flash") throw err(503);
+          return { text: '{"ok":true}' };
+        },
+      },
+    };
+    const generate = createGeminiGenerator({ client, retryDelayMs: 0 });
+    expect(await generate({ system: "", prompt: "", schema: {}, temperature: 0 })).toEqual({ ok: true });
+    expect(tried).toEqual(["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.6-flash"]);
+    expect(generate.modelName()).toBe("gemini-3.6-flash");
+    tried.length = 0;
+    await generate({ system: "", prompt: "", schema: {}, temperature: 0 });
+    expect(tried).toEqual(["gemini-3.6-flash"]);
+  });
+
+  it("stops at once on a bad API key", async () => {
+    const client = { models: { generateContent: async () => { throw Object.assign(new Error("bad"), { status: 403 }); } } };
+    const generate = createGeminiGenerator({ client, retryDelayMs: 0 });
+    await expect(generate({ system: "", prompt: "", schema: {}, temperature: 0 })).rejects.toThrow(/API key/);
   });
 
   it("falls back to a preview Flash model when no plain one exists", () => {

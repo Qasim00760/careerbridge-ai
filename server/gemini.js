@@ -28,88 +28,115 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const versionOf = (name) => (name.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? "0").split(".").map(Number);
 const newerFirst = (a, b) => {
   const [x, y] = [versionOf(a), versionOf(b)];
-  return (y[0] - x[0]) || ((y[1] ?? 0) - (x[1] ?? 0));
+  return y[0] - x[0] || (y[1] ?? 0) - (x[1] ?? 0);
 };
 
 /**
- * Pick the newest general purpose Flash model this key can use.
- * Model names change often, so this runs when the configured name is not found.
+ * Order the Flash models a key can use: newest plain Flash first, then older Flash,
+ * then Flash Lite, then previews. Model names change often, so the app never relies on one.
  */
-export function pickFlashModel(names) {
-  const usable = names.map((n) => n.replace(/^models\//, "")).filter((n) => n.startsWith("gemini-"));
-  const plainFlash = usable.filter((n) => /^gemini-[\d.]+-flash$/.test(n)).sort(newerFirst);
-  if (plainFlash.length) return plainFlash[0];
-  const anyFlash = usable
-    .filter((n) => n.includes("flash") && !/lite|image|tts|live|audio|embed|thinking|exp/.test(n))
+export function rankFlashModels(names) {
+  const usable = [...new Set(names.map((n) => n.replace(/^models\//, "")).filter((n) => n.startsWith("gemini-")))];
+  const plain = usable.filter((n) => /^gemini-[\d.]+-flash$/.test(n)).sort(newerFirst);
+  const lite = usable.filter((n) => /^gemini-[\d.]+-flash-lite$/.test(n)).sort(newerFirst);
+  const other = usable
+    .filter((n) => n.includes("flash") && !plain.includes(n) && !lite.includes(n))
+    .filter((n) => !/image|tts|live|audio|embed|thinking|exp/.test(n))
     .sort(newerFirst);
-  return anyFlash[0] ?? null;
+  return [...plain, ...lite, ...other];
 }
+
+export const pickFlashModel = (names) => rankFlashModels(names)[0] ?? null;
+
+const statusOf = (err) => err?.status ?? err?.code;
+const BUSY = new Set([429, 500, 503, 504]);
+const MAX_MODELS = 4;
 
 /**
  * Build a function that sends one prompt to Gemini and returns parsed JSON.
- * Retries once on rate limit or overload, the two errors the free tier hits most.
+ * If a model is missing or overloaded it moves to the next Flash model and remembers the one that worked.
  */
-export function createGeminiGenerator({ apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || DEFAULT_MODEL } = {}) {
-  let client;
-  let activeModel = model;
-  let resolved = false;
+export function createGeminiGenerator({
+  apiKey = process.env.GEMINI_API_KEY,
+  model = process.env.GEMINI_MODEL || DEFAULT_MODEL,
+  client: injected,
+  retryDelayMs = 1500,
+} = {}) {
+  let client = injected;
+  let candidates = [model];
+  let listed = false;
 
-  async function resolveModel() {
-    const names = [];
-    for await (const m of await client.models.list({ config: { pageSize: 100 } })) {
-      if (!m.supportedActions || m.supportedActions.includes("generateContent")) names.push(m.name);
-    }
-    const pick = pickFlashModel(names);
-    if (!pick) throw new ModelError(`Gemini model "${model}" was not found and no Flash model is available for this key.`, 502);
-    console.warn(`Model "${model}" not found, using "${pick}" instead.`);
-    activeModel = pick;
-    resolved = true;
-  }
-
-  async function generate({ system, prompt, schema, temperature }) {
-    if (!apiKey) throw new ModelError("The server has no GEMINI_API_KEY. Add it to .env or to the hosting settings.", 500);
-    client ??= new GoogleGenAI({ apiKey });
-    for (let attempt = 0; ; attempt++) {
-      const used = activeModel;
-      try {
-        const res = await client.models.generateContent({
-          model: activeModel,
-          contents: prompt,
-          config: {
-            systemInstruction: system,
-            temperature,
-            responseMimeType: "application/json",
-            responseJsonSchema: cleanSchema(schema),
-          },
-        });
-        const raw = res.text;
-        if (!raw) throw new ModelError("The model returned an empty answer. Try again.");
-        try {
-          return JSON.parse(raw);
-        } catch {
-          throw new ModelError("The model returned malformed JSON. Try again.");
-        }
-      } catch (err) {
-        const status = err?.status ?? err?.code;
-        console.error("Gemini call failed", { status, name: err?.name, message: String(err?.message).slice(0, 500) });
-        if ((status === 429 || status === 503) && attempt === 0) {
-          await sleep(2000);
-          continue;
-        }
-        if (status === 404 && used !== activeModel) continue; // another call already switched models
-        if (status === 404 && !resolved) {
-          await resolveModel();
-          continue;
-        }
-        if (err instanceof ModelError) throw err;
-        if (status === 429) throw new ModelError("The Gemini free tier limit was reached. Wait a minute and try again.", 429);
-        if (status === 400 || status === 403) throw new ModelError(`Gemini rejected the request (${status}). Check the API key and model name.`, 502);
-        if (status === 404) throw new ModelError(`Gemini model "${activeModel}" was not found. Set GEMINI_MODEL to an available model.`, 502);
-        const detail = String(err?.message ?? "").replace(/key=[^&\s]+/g, "key=***").slice(0, 220);
-        throw new ModelError(`Gemini is not available right now (${status ?? err?.name ?? "error"}, model ${activeModel}): ${detail}`);
+  async function listModels() {
+    if (listed) return;
+    listed = true;
+    try {
+      const names = [];
+      for await (const m of await client.models.list({ config: { pageSize: 100 } })) {
+        if (!m.supportedActions || m.supportedActions.includes("generateContent")) names.push(m.name);
       }
+      candidates = [...new Set([...candidates, ...rankFlashModels(names)])];
+    } catch (err) {
+      console.error("Could not list Gemini models", statusOf(err));
     }
   }
-  generate.modelName = () => activeModel;
+
+  async function callOnce(modelName, { system, prompt, schema, temperature }) {
+    const res = await client.models.generateContent({
+      model: modelName,
+      contents: prompt,
+      config: {
+        systemInstruction: system,
+        temperature,
+        responseMimeType: "application/json",
+        responseJsonSchema: cleanSchema(schema),
+      },
+    });
+    const raw = res.text;
+    if (!raw) throw new ModelError("The model returned an empty answer. Try again.");
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new ModelError("The model returned malformed JSON. Try again.");
+    }
+  }
+
+  async function generate(req) {
+    if (!apiKey && !injected) throw new ModelError("The server has no GEMINI_API_KEY. Add it to .env or to the hosting settings.", 500);
+    client ??= new GoogleGenAI({ apiKey });
+
+    let lastErr;
+    for (let i = 0; i < Math.min(candidates.length, MAX_MODELS); i++) {
+      const name = candidates[i];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const out = await callOnce(name, req);
+          if (i > 0) candidates = [name, ...candidates.filter((c) => c !== name)]; // keep using the one that worked
+          return out;
+        } catch (err) {
+          if (err instanceof ModelError) throw err;
+          lastErr = err;
+          const status = statusOf(err);
+          console.error("Gemini call failed", { model: name, status, message: String(err?.message).slice(0, 300) });
+          if (status === 400 || status === 401 || status === 403) {
+            throw new ModelError(`Gemini rejected the request (${status}). Check the API key in the hosting settings.`, 502);
+          }
+          if (BUSY.has(status) && attempt === 0) {
+            await sleep(retryDelayMs);
+            continue;
+          }
+          break; // missing, still busy or unknown: try the next model
+        }
+      }
+      if (i === candidates.length - 1) await listModels();
+    }
+
+    const status = statusOf(lastErr);
+    if (status === 429) throw new ModelError("The Gemini free tier limit was reached. Wait a minute and try again.", 429);
+    if (BUSY.has(status)) throw new ModelError("Gemini is very busy right now. Wait a minute and try again.", 503);
+    if (status === 404) throw new ModelError("No Gemini Flash model is available for this API key.", 502);
+    throw new ModelError("Could not reach Gemini. Try again in a moment.");
+  }
+
+  generate.modelName = () => candidates[0];
   return generate;
 }
