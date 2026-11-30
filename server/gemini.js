@@ -105,7 +105,8 @@ export function createGeminiGenerator({ apiKey = process.env.GEMINI_API_KEY, mod
         if (status === 429) throw new ModelError("The Gemini free tier limit was reached. Wait a minute and try again.", 429);
         if (status === 400 || status === 403) throw new ModelError(`Gemini rejected the request (${status}). Check the API key and model name.`, 502);
         if (status === 404) throw new ModelError(`Gemini model "${activeModel}" was not found. Set GEMINI_MODEL to an available model.`, 502);
-        throw new ModelError(`Could not reach Gemini (${status ?? err?.name ?? "error"}). Try again in a moment.`);
+        const detail = String(err?.message ?? "").replace(/key=[^&\s]+/g, "key=***").slice(0, 220);
+        throw new ModelError(`Gemini is not available right now (${status ?? err?.name ?? "error"}, model ${activeModel}): ${detail}`);
       }
     }
   }
