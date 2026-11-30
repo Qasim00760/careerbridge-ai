@@ -81,7 +81,7 @@ export function createGeminiGenerator({
     }
   }
 
-  async function callOnce(modelName, { system, prompt, schema, temperature }) {
+  async function callOnce(modelName, { system, prompt, schema, temperature, thinkingLevel = "LOW" }) {
     // Gemini 3 and later think before answering. Low thinking keeps each call well inside the hosting time limit.
     const thinking = /^gemini-([3-9]|\d\d)/.test(modelName) && !noThinking.has(modelName);
     let res;
@@ -94,13 +94,13 @@ export function createGeminiGenerator({
           temperature,
           responseMimeType: "application/json",
           responseJsonSchema: cleanSchema(schema),
-          ...(thinking && { thinkingConfig: { thinkingLevel: "LOW" } }),
+          ...(thinking && { thinkingConfig: { thinkingLevel } }),
         },
       });
     } catch (err) {
       if (thinking && statusOf(err) === 400 && /thinking/i.test(String(err?.message))) {
         noThinking.add(modelName);
-        return callOnce(modelName, { system, prompt, schema, temperature });
+        return callOnce(modelName, { system, prompt, schema, temperature, thinkingLevel });
       }
       throw err;
     }
@@ -137,7 +137,8 @@ export function createGeminiGenerator({
           if (status === 400 || status === 401 || status === 403) {
             throw new ModelError(`Gemini rejected the request (${status}). Check the API key in the hosting settings.`, 502);
           }
-          if (BUSY.has(status) && attempt === 0) {
+          // Overloaded: retry once only if there is no other model to move to.
+          if (BUSY.has(status) && attempt === 0 && i === candidates.length - 1 && listed) {
             await sleep(retryDelayMs);
             continue;
           }

@@ -13,7 +13,7 @@ export async function analyzeJob(jobAd, generate, opts = {}) {
   const system = loadPrompt("system.txt");
   return validate(
     analysisSchema,
-    await generate({ system, prompt: buildAnalysisPrompt(jobAd), schema: jsonSchemas.analysis, temperature: 0.2 }, opts),
+    await generate({ system, prompt: buildAnalysisPrompt(jobAd), schema: jsonSchemas.analysis, temperature: 0.2, thinkingLevel: "MINIMAL" }, opts),
     "job analysis",
   );
 }

@@ -137,7 +137,7 @@ describe("model fallback", () => {
     };
     const generate = createGeminiGenerator({ client, model: "gemini-flash-latest", retryDelayMs: 0 });
     expect(await generate({ system: "", prompt: "", schema: {}, temperature: 0 })).toEqual({ ok: true });
-    expect(tried).toEqual(["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.6-flash"]);
+    expect(tried).toEqual(["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.6-flash"]);
     expect(generate.modelName()).toBe("gemini-3.6-flash");
     tried.length = 0;
     await generate({ system: "", prompt: "", schema: {}, temperature: 0 });
