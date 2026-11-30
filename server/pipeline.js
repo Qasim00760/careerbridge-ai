@@ -47,6 +47,6 @@ export async function generateDocuments(req, generate) {
     resume,
     coverLetter,
     checks: runChecks({ analysis, resume, coverLetter, profile: req.profile }),
-    meta: { tone: req.tone, creativity: req.creativity, temperature, ms: Date.now() - started },
+    meta: { model: generate.modelName?.() ?? "", tone: req.tone, creativity: req.creativity, temperature, ms: Date.now() - started },
   };
 }

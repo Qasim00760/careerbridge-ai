@@ -3,7 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp, rateLimit } from "../server/app.js";
 import { inventedEntries, keywordCoverage, runChecks } from "../server/checks.js";
-import { cleanSchema } from "../server/gemini.js";
+import { cleanSchema, pickFlashModel } from "../server/gemini.js";
 import { buildCoverLetterPrompt, buildResumePrompt, fillTemplate, profileToText } from "../server/prompts.js";
 import { jsonSchemas, profileSchema } from "../server/schemas.js";
 
@@ -104,6 +104,18 @@ describe("gemini schema", () => {
     expect(s).not.toContain("$schema");
     expect(s).not.toContain("additionalProperties");
     expect(s).toContain("keywords_used");
+  });
+});
+
+describe("model fallback", () => {
+  it("picks the newest plain Flash model", () => {
+    const names = ["models/gemini-2.5-flash", "models/gemini-3.6-flash", "models/gemini-3.6-flash-lite", "models/gemini-3.6-pro", "models/gemini-3.10-flash-image"];
+    expect(pickFlashModel(names)).toBe("gemini-3.6-flash");
+  });
+
+  it("falls back to a preview Flash model when no plain one exists", () => {
+    expect(pickFlashModel(["models/gemini-4-flash-preview", "models/gemini-4-flash-lite-preview", "models/embedding-001"])).toBe("gemini-4-flash-preview");
+    expect(pickFlashModel(["models/embedding-001"])).toBeNull();
   });
 });
 
