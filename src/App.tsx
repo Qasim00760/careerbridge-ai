@@ -70,6 +70,7 @@ export default function App() {
   }
 
   type WriteResult = Omit<GenerateResult, "analysis">;
+  const modelRef = useRef("");
 
   async function generate(parts: Tab[]) {
     setBusy(parts.length === 2 ? "all" : parts[0]);
@@ -79,10 +80,12 @@ export default function App() {
       let analysis = reuse;
       if (!analysis) {
         setStage("Reading the job ad");
-        analysis = (await post<{ analysis: GenerateResult["analysis"] }>("/api/analyze", { jobAd })).analysis;
+        const a = await post<{ analysis: GenerateResult["analysis"]; model: string }>("/api/analyze", { jobAd, model: modelRef.current || undefined });
+        analysis = a.analysis;
+        modelRef.current = a.model;
       }
       setStage(parts.length === 2 ? "Writing your resume and cover letter" : "Rewriting");
-      const written = await Promise.all(parts.map((part) => post<WriteResult>("/api/write", { part, profile, analysis, tone, creativity })));
+      const written = await Promise.all(parts.map((part) => post<WriteResult>("/api/write", { part, profile, analysis, tone, creativity, model: modelRef.current || undefined })));
       const pick = (part: Tab) => written[parts.indexOf(part)];
       const r = pick("resume");
       const c = pick("coverLetter");

@@ -9,17 +9,17 @@ function validate(schema, data, what) {
   return parsed.data;
 }
 
-export async function analyzeJob(jobAd, generate) {
+export async function analyzeJob(jobAd, generate, opts = {}) {
   const system = loadPrompt("system.txt");
   return validate(
     analysisSchema,
-    await generate({ system, prompt: buildAnalysisPrompt(jobAd), schema: jsonSchemas.analysis, temperature: 0.2 }),
+    await generate({ system, prompt: buildAnalysisPrompt(jobAd), schema: jsonSchemas.analysis, temperature: 0.2 }, opts),
     "job analysis",
   );
 }
 
 /** Write one document from an existing job analysis. */
-export async function writeDocument(part, req, generate) {
+export async function writeDocument(part, req, generate, opts = {}) {
   const system = loadPrompt("system.txt");
   const started = Date.now();
   const temperature = CREATIVITY[req.creativity];
@@ -27,11 +27,11 @@ export async function writeDocument(part, req, generate) {
   let resume = null;
   let coverLetter = null;
   if (part === "resume") {
-    resume = validate(resumeSchema, await generate({ system, prompt: buildResumePrompt(ctx), schema: jsonSchemas.resume, temperature }), "resume");
+    resume = validate(resumeSchema, await generate({ system, prompt: buildResumePrompt(ctx), schema: jsonSchemas.resume, temperature }, opts), "resume");
   } else {
     coverLetter = validate(
       coverLetterSchema,
-      await generate({ system, prompt: buildCoverLetterPrompt(ctx), schema: jsonSchemas.coverLetter, temperature }),
+      await generate({ system, prompt: buildCoverLetterPrompt(ctx), schema: jsonSchemas.coverLetter, temperature }, opts),
       "cover letter",
     );
   }

@@ -58,12 +58,12 @@ const MAX_MODELS = 4;
  */
 export function createGeminiGenerator({
   apiKey = process.env.GEMINI_API_KEY,
-  model = process.env.GEMINI_MODEL || DEFAULT_MODEL,
+  model = process.env.GEMINI_MODEL || "",
   client: injected,
   retryDelayMs = 1500,
 } = {}) {
   let client = injected;
-  let candidates = [model];
+  let candidates = model ? [model] : [];
   let listed = false;
   const noThinking = new Set(); // models that rejected the thinking setting
 
@@ -113,9 +113,13 @@ export function createGeminiGenerator({
     }
   }
 
-  async function generate(req) {
+  async function generate(req, { prefer } = {}) {
     if (!apiKey && !injected) throw new ModelError("The server has no GEMINI_API_KEY. Add it to .env or to the hosting settings.", 500);
     client ??= new GoogleGenAI({ apiKey });
+    // A model that just worked for this user, sent back by the browser, saves a cold server from probing.
+    if (prefer && /^gemini-[a-z0-9.-]+$/.test(prefer) && candidates[0] !== prefer) candidates = [prefer, ...candidates.filter((c) => c !== prefer)];
+    if (!candidates.length) await listModels();
+    if (!candidates.length) candidates = [DEFAULT_MODEL];
 
     let lastErr;
     for (let i = 0; i < Math.min(candidates.length, MAX_MODELS); i++) {
@@ -150,6 +154,6 @@ export function createGeminiGenerator({
     throw new ModelError("Could not reach Gemini. Try again in a moment.");
   }
 
-  generate.modelName = () => candidates[0];
+  generate.modelName = () => candidates[0] ?? "";
   return generate;
 }

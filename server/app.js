@@ -43,8 +43,12 @@ export function createApp({ generate = createGeminiGenerator(), limiter = rateLi
   };
 
   // The web app calls analyze, then write twice in parallel, so each request stays short.
-  app.post("/api/analyze", limiter, route(analyzeRequestSchema, async ({ jobAd }) => ({ analysis: await analyzeJob(jobAd, generate) })));
-  app.post("/api/write", writeLimiter, route(writeRequestSchema, (body) => writeDocument(body.part, body, generate)));
+  app.post("/api/analyze", limiter, route(analyzeRequestSchema, async ({ jobAd, model }) => ({
+      analysis: await analyzeJob(jobAd, generate, { prefer: model }),
+      model: generate.modelName?.() ?? "",
+    })),
+  );
+  app.post("/api/write", writeLimiter, route(writeRequestSchema, (body) => writeDocument(body.part, body, generate, { prefer: body.model })));
 
   // One call that does all three steps, for scripts and tests.
   app.post("/api/generate", limiter, route(generateRequestSchema, (body) => generateDocuments(body, generate)));

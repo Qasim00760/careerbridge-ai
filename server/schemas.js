@@ -52,8 +52,11 @@ export const generateRequestSchema = z.object({
   analysis: analysisSchema.optional(),
 });
 
+const modelHint = z.string().max(80).optional();
+
 export const analyzeRequestSchema = z.object({
   jobAd: generateRequestSchema.shape.jobAd,
+  model: modelHint,
 });
 
 export const writeRequestSchema = z.object({
@@ -62,6 +65,7 @@ export const writeRequestSchema = z.object({
   analysis: analysisSchema,
   tone: z.enum(TONES).default("formal"),
   creativity: z.enum(Object.keys(CREATIVITY)).default("balanced"),
+  model: modelHint,
 });
 
 export const resumeSchema = z.object({

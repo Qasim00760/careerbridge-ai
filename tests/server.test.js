@@ -135,13 +135,27 @@ describe("model fallback", () => {
         },
       },
     };
-    const generate = createGeminiGenerator({ client, retryDelayMs: 0 });
+    const generate = createGeminiGenerator({ client, model: "gemini-flash-latest", retryDelayMs: 0 });
     expect(await generate({ system: "", prompt: "", schema: {}, temperature: 0 })).toEqual({ ok: true });
     expect(tried).toEqual(["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.6-flash"]);
     expect(generate.modelName()).toBe("gemini-3.6-flash");
     tried.length = 0;
     await generate({ system: "", prompt: "", schema: {}, temperature: 0 });
     expect(tried).toEqual(["gemini-3.6-flash"]);
+  });
+
+  it("lists models first when none is configured, and honours a hint", async () => {
+    const tried = [];
+    const client = {
+      models: {
+        list: async () => [{ name: "models/gemini-3.6-flash" }, { name: "models/gemini-3.5-flash" }],
+        generateContent: async ({ model }) => (tried.push(model), { text: "{}" }),
+      },
+    };
+    const generate = createGeminiGenerator({ client, model: "", retryDelayMs: 0 });
+    await generate({ system: "", prompt: "", schema: {}, temperature: 0 });
+    await generate({ system: "", prompt: "", schema: {}, temperature: 0 }, { prefer: "gemini-3.5-flash" });
+    expect(tried).toEqual(["gemini-3.6-flash", "gemini-3.5-flash"]);
   });
 
   it("stops at once on a bad API key", async () => {
