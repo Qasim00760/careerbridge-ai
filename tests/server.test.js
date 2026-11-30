@@ -200,6 +200,30 @@ describe("POST /api/generate", () => {
     expect(res.body.error).toMatch(/expected shape/);
   });
 
+  it("analyze and write work as separate short requests", async () => {
+    const generate = fakeGenerate();
+    const app = createApp({ generate, limiter: noLimit });
+    const a = await request(app).post("/api/analyze").send({ jobAd: sample.jobAd });
+    expect(a.status).toBe(200);
+    expect(a.body.analysis.company).toBe("TechNova Solutions");
+    const w = await request(app)
+      .post("/api/write")
+      .send({ part: "resume", profile: sample.profile, analysis: a.body.analysis, tone: "friendly", creativity: "focused" });
+    expect(w.status).toBe(200);
+    expect(w.body.resume.headline).toBe("Junior Data Analyst");
+    expect(w.body.coverLetter).toBeNull();
+    expect(w.body.meta.temperature).toBe(0.3);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it("write needs a job analysis", async () => {
+    const res = await request(createApp({ generate: fakeGenerate(), limiter: noLimit }))
+      .post("/api/write")
+      .send({ part: "resume", profile: sample.profile });
+    expect(res.status).toBe(400);
+    expect(res.body.field).toBe("analysis");
+  });
+
   it("rate limits repeated requests", async () => {
     const app = createApp({ generate: fakeGenerate(), limiter: rateLimit({ max: 1 }) });
     expect((await request(app).post("/api/generate").send(body)).status).toBe(200);

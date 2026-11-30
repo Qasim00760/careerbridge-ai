@@ -65,6 +65,7 @@ export function createGeminiGenerator({
   let client = injected;
   let candidates = [model];
   let listed = false;
+  const noThinking = new Set(); // models that rejected the thinking setting
 
   async function listModels() {
     if (listed) return;
@@ -81,16 +82,28 @@ export function createGeminiGenerator({
   }
 
   async function callOnce(modelName, { system, prompt, schema, temperature }) {
-    const res = await client.models.generateContent({
-      model: modelName,
-      contents: prompt,
-      config: {
-        systemInstruction: system,
-        temperature,
-        responseMimeType: "application/json",
-        responseJsonSchema: cleanSchema(schema),
-      },
-    });
+    // Gemini 3 and later think before answering. Low thinking keeps each call well inside the hosting time limit.
+    const thinking = /^gemini-([3-9]|\d\d)/.test(modelName) && !noThinking.has(modelName);
+    let res;
+    try {
+      res = await client.models.generateContent({
+        model: modelName,
+        contents: prompt,
+        config: {
+          systemInstruction: system,
+          temperature,
+          responseMimeType: "application/json",
+          responseJsonSchema: cleanSchema(schema),
+          ...(thinking && { thinkingConfig: { thinkingLevel: "LOW" } }),
+        },
+      });
+    } catch (err) {
+      if (thinking && statusOf(err) === 400 && /thinking/i.test(String(err?.message))) {
+        noThinking.add(modelName);
+        return callOnce(modelName, { system, prompt, schema, temperature });
+      }
+      throw err;
+    }
     const raw = res.text;
     if (!raw) throw new ModelError("The model returned an empty answer. Try again.");
     try {

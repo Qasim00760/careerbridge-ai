@@ -9,6 +9,40 @@ function validate(schema, data, what) {
   return parsed.data;
 }
 
+export async function analyzeJob(jobAd, generate) {
+  const system = loadPrompt("system.txt");
+  return validate(
+    analysisSchema,
+    await generate({ system, prompt: buildAnalysisPrompt(jobAd), schema: jsonSchemas.analysis, temperature: 0.2 }),
+    "job analysis",
+  );
+}
+
+/** Write one document from an existing job analysis. */
+export async function writeDocument(part, req, generate) {
+  const system = loadPrompt("system.txt");
+  const started = Date.now();
+  const temperature = CREATIVITY[req.creativity];
+  const ctx = { profile: req.profile, analysis: req.analysis, tone: req.tone };
+  let resume = null;
+  let coverLetter = null;
+  if (part === "resume") {
+    resume = validate(resumeSchema, await generate({ system, prompt: buildResumePrompt(ctx), schema: jsonSchemas.resume, temperature }), "resume");
+  } else {
+    coverLetter = validate(
+      coverLetterSchema,
+      await generate({ system, prompt: buildCoverLetterPrompt(ctx), schema: jsonSchemas.coverLetter, temperature }),
+      "cover letter",
+    );
+  }
+  return {
+    resume,
+    coverLetter,
+    checks: runChecks({ analysis: req.analysis, resume, coverLetter, profile: req.profile }),
+    meta: { model: generate.modelName?.() ?? "", tone: req.tone, creativity: req.creativity, temperature, ms: Date.now() - started },
+  };
+}
+
 /**
  * Step 1 reads the job ad (low temperature, it is extraction).
  * Step 2 writes the resume and cover letter in parallel at the chosen temperature.

@@ -72,7 +72,7 @@ export interface GenerateResult {
     coverLetterKeywords?: Coverage;
     coverLetterWords?: number;
   };
-  meta: { tone: Tone; creativity: Creativity; temperature: number; ms: number };
+  meta: { model: string; tone: Tone; creativity: Creativity; temperature: number; ms: number };
 }
 
 export const emptyExperience = (): Experience => ({ role: "", company: "", location: "", dates: "", description: "" });

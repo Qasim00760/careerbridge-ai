@@ -1,7 +1,7 @@
 import express from "express";
 import { createGeminiGenerator, ModelError } from "./gemini.js";
-import { generateDocuments } from "./pipeline.js";
-import { generateRequestSchema } from "./schemas.js";
+import { analyzeJob, generateDocuments, writeDocument } from "./pipeline.js";
+import { analyzeRequestSchema, generateRequestSchema, writeRequestSchema } from "./schemas.js";
 
 /** Small fixed-window limiter. Per instance only, enough to stop one user draining the free quota. */
 export function rateLimit({ windowMs = 10 * 60 * 1000, max = 12 } = {}) {
@@ -19,27 +19,35 @@ export function rateLimit({ windowMs = 10 * 60 * 1000, max = 12 } = {}) {
   };
 }
 
-export function createApp({ generate = createGeminiGenerator(), limiter = rateLimit() } = {}) {
+export function createApp({ generate = createGeminiGenerator(), limiter = rateLimit(), writeLimiter = rateLimit({ max: 36 }) } = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
-  app.post("/api/generate", limiter, async (req, res) => {
-    const parsed = generateRequestSchema.safeParse(req.body);
+  /** Validate the body, run the handler, and turn errors into clear JSON messages. */
+  const route = (schema, handler) => async (req, res) => {
+    const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
       return res.status(400).json({ error: first.message, field: first.path.join(".") });
     }
     try {
-      res.json(await generateDocuments(parsed.data, generate));
+      res.json(await handler(parsed.data));
     } catch (err) {
       if (err instanceof ModelError) return res.status(err.status).json({ error: err.message });
       console.error(err);
       res.status(500).json({ error: "Something went wrong on the server. Try again." });
     }
-  });
+  };
+
+  // The web app calls analyze, then write twice in parallel, so each request stays short.
+  app.post("/api/analyze", limiter, route(analyzeRequestSchema, async ({ jobAd }) => ({ analysis: await analyzeJob(jobAd, generate) })));
+  app.post("/api/write", writeLimiter, route(writeRequestSchema, (body) => writeDocument(body.part, body, generate)));
+
+  // One call that does all three steps, for scripts and tests.
+  app.post("/api/generate", limiter, route(generateRequestSchema, (body) => generateDocuments(body, generate)));
 
   app.use((err, _req, res, _next) => {
     if (err.type === "entity.too.large") return res.status(413).json({ error: "The request is too large." });

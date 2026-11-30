@@ -52,6 +52,18 @@ export const generateRequestSchema = z.object({
   analysis: analysisSchema.optional(),
 });
 
+export const analyzeRequestSchema = z.object({
+  jobAd: generateRequestSchema.shape.jobAd,
+});
+
+export const writeRequestSchema = z.object({
+  part: z.enum(["resume", "coverLetter"]),
+  profile: profileSchema,
+  analysis: analysisSchema,
+  tone: z.enum(TONES).default("formal"),
+  creativity: z.enum(Object.keys(CREATIVITY)).default("balanced"),
+});
+
 export const resumeSchema = z.object({
   headline: z.string(),
   summary: z.string(),

@@ -62,38 +62,46 @@ export default function App() {
     setError(null);
   }
 
+  async function post<T>(path: string, body: unknown): Promise<T> {
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({ error: res.status === 504 ? "The server took too long. Try again." : "The server sent an unexpected answer." }));
+    if (!res.ok) throw Object.assign(new Error(data.error), { field: data.field });
+    return data as T;
+  }
+
+  type WriteResult = Omit<GenerateResult, "analysis">;
+
   async function generate(parts: Tab[]) {
     setBusy(parts.length === 2 ? "all" : parts[0]);
     setError(null);
     const reuse = result && parts.length === 1 ? result.analysis : undefined;
-    setStage(reuse ? "Rewriting" : "Reading the job ad");
-    const timer = reuse ? undefined : setTimeout(() => setStage("Writing your resume and cover letter"), 3500);
     try {
-      const res = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile, jobAd, tone, creativity, parts, analysis: reuse }),
+      let analysis = reuse;
+      if (!analysis) {
+        setStage("Reading the job ad");
+        analysis = (await post<{ analysis: GenerateResult["analysis"] }>("/api/analyze", { jobAd })).analysis;
+      }
+      setStage(parts.length === 2 ? "Writing your resume and cover letter" : "Rewriting");
+      const written = await Promise.all(parts.map((part) => post<WriteResult>("/api/write", { part, profile, analysis, tone, creativity })));
+      const pick = (part: Tab) => written[parts.indexOf(part)];
+      const r = pick("resume");
+      const c = pick("coverLetter");
+      setResult((prev) => {
+        const base = reuse && prev ? prev : null;
+        return {
+          analysis: analysis!,
+          resume: r ? r.resume : (base?.resume ?? null),
+          coverLetter: c ? c.coverLetter : (base?.coverLetter ?? null),
+          checks: {
+            resumeWarnings: r ? r.checks.resumeWarnings : (base?.checks.resumeWarnings ?? []),
+            coverLetterWarnings: c ? c.checks.coverLetterWarnings : (base?.checks.coverLetterWarnings ?? []),
+            resumeKeywords: r ? r.checks.resumeKeywords : base?.checks.resumeKeywords,
+            coverLetterKeywords: c ? c.checks.coverLetterKeywords : base?.checks.coverLetterKeywords,
+            coverLetterWords: c ? c.checks.coverLetterWords : base?.checks.coverLetterWords,
+          },
+          meta: { ...written[written.length - 1].meta, ms: Math.max(...written.map((w) => w.meta.ms)) },
+        };
       });
-      const data = await res.json().catch(() => ({ error: "The server sent an unexpected answer." }));
-      if (!res.ok) throw Object.assign(new Error(data.error), { field: data.field });
-      const next = data as GenerateResult;
-      setResult((prev) =>
-        prev && reuse
-          ? {
-              ...prev,
-              resume: next.resume ?? prev.resume,
-              coverLetter: next.coverLetter ?? prev.coverLetter,
-              checks: {
-                resumeWarnings: next.resume ? next.checks.resumeWarnings : prev.checks.resumeWarnings,
-                coverLetterWarnings: next.coverLetter ? next.checks.coverLetterWarnings : prev.checks.coverLetterWarnings,
-                resumeKeywords: next.checks.resumeKeywords ?? prev.checks.resumeKeywords,
-                coverLetterKeywords: next.checks.coverLetterKeywords ?? prev.checks.coverLetterKeywords,
-                coverLetterWords: next.checks.coverLetterWords ?? prev.checks.coverLetterWords,
-              },
-              meta: next.meta,
-            }
-          : next,
-      );
       setUsedProfile(profile);
       if (!reuse) setTab("resume");
       if (window.matchMedia("(max-width: 980px)").matches)
@@ -102,7 +110,6 @@ export default function App() {
       const e = err as Error & { field?: string };
       setError({ message: e.message || "Could not reach the server. Check your connection.", field: e.field });
     } finally {
-      clearTimeout(timer);
       setBusy(null);
     }
   }
@@ -313,7 +320,7 @@ export default function App() {
                 )}
               </div>
               <p className="meta muted small">
-                Tone {result.meta.tone}, temperature {result.meta.temperature}, written in {(result.meta.ms / 1000).toFixed(1)} s.
+                Written by {result.meta.model || "Gemini"}, tone {result.meta.tone}, temperature {result.meta.temperature}.
                 {tab === "coverLetter" && result.checks.coverLetterWords ? ` ${result.checks.coverLetterWords} words.` : ""} Read it
                 through before you send it.
               </p>
