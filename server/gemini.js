@@ -55,14 +55,16 @@ export function createGeminiGenerator({ apiKey = process.env.GEMINI_API_KEY, mod
         }
       } catch (err) {
         const status = err?.status ?? err?.code;
+        console.error("Gemini call failed", { status, name: err?.name, message: String(err?.message).slice(0, 500) });
         if ((status === 429 || status === 503) && attempt === 0) {
           await sleep(2000);
           continue;
         }
         if (err instanceof ModelError) throw err;
         if (status === 429) throw new ModelError("The Gemini free tier limit was reached. Wait a minute and try again.", 429);
-        if (status === 400 || status === 403) throw new ModelError("Gemini rejected the request. Check the API key and model name.", 502);
-        throw new ModelError("Could not reach Gemini. Try again in a moment.");
+        if (status === 400 || status === 403) throw new ModelError(`Gemini rejected the request (${status}). Check the API key and model name.`, 502);
+        if (status === 404) throw new ModelError(`Gemini model "${model}" was not found. Set GEMINI_MODEL to an available model.`, 502);
+        throw new ModelError(`Could not reach Gemini (${status ?? err?.name ?? "error"}). Try again in a moment.`);
       }
     }
   };
