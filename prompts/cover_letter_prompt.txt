@@ -13,7 +13,7 @@ Then write the letter:
 - closing: a sign off such as "Kind regards," or "Best regards,".
 - signature: the candidate's full name.
 
-Use only facts from the profile. Do not use placeholders such as [Company] or [Your Name]. If the company name is unknown, write "your team" instead.
+Every statement about the candidate must come from the profile. Do not add tasks, tools, numbers or results the profile does not mention, even if they seem likely for the role. Do not use placeholders such as [Company] or [Your Name]. If the company name is unknown, write "your team" instead.
 
 Tone: {{toneGuide}}
 

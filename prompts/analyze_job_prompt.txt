@@ -3,7 +3,7 @@ Read the job advertisement below and work out what the employer is looking for.
 Work through it in this order before you answer:
 1. Find the job title, the company name and the seniority level.
 2. Separate the must have requirements (words such as "required", "must", "minimum", years of experience) from the nice to have ones ("preferred", "a plus", "bonus").
-3. Pick the keywords an ATS would scan for: tools, technologies, methods, certifications, domain terms and key soft skills. Copy each one exactly as it is written in the ad. Give between 8 and 20, most important first.
+3. Pick the keywords an ATS would scan for: tools, technologies, methods, certifications, domain terms and key soft skills. Copy each one exactly as it is written in the ad. Each keyword is a short term of one to three words, such as a tool, skill, method or certificate, never a phrase or part of a sentence. Do not include the company's own product names. Give between 8 and 20, most important first.
 4. Summarise the main responsibilities in short phrases.
 
 If a field is not in the ad, use an empty string or an empty list. Do not guess the company name.

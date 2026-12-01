@@ -320,7 +320,7 @@ export default function App() {
             <div className="empty loading">
               <div className="bar" aria-hidden="true" />
               <p>{stage}...</p>
-              <p className="muted small">This usually takes 10 to 20 seconds.</p>
+              <p className="muted small">This usually takes under a minute. The free Gemini tier can be slower at busy times.</p>
             </div>
           )}
 

@@ -9,7 +9,7 @@ Before writing, plan silently:
 Then write:
 - headline: the target job title, or the closest honest title for the candidate.
 - summary: 2 or 3 sentences that connect the candidate's real experience to this job.
-- skills: up to 14 items.
+- skills: up to 14 tools, methods and abilities. Do not list degree subjects or the job title as skills, and list spoken languages only if the candidate did.
 - experience: every role from the profile, most recent first, with the company, dates and location exactly as given.
 - education: every entry from the profile, as given.
 - keywords_used: the job keywords you placed in the resume, spelled as in the ad.
