@@ -5,6 +5,9 @@ interface Props {
   profile: Profile;
   onChange: (p: Profile) => void;
   invalidField?: string;
+  photo?: string;
+  onPhotoFile: (file: File) => void;
+  onPhotoRemove: () => void;
 }
 
 function Field(props: {
@@ -50,7 +53,7 @@ function Group({ title, children, action }: { title: string; children: ReactNode
   );
 }
 
-export default function ProfileForm({ profile, onChange, invalidField }: Props) {
+export default function ProfileForm({ profile, onChange, invalidField, photo, onPhotoFile, onPhotoRemove }: Props) {
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => onChange({ ...profile, [k]: v });
   const bad = (f: string) => invalidField === `profile.${f}`;
 
@@ -70,6 +73,30 @@ export default function ProfileForm({ profile, onChange, invalidField }: Props) 
         <div className="row2">
           <Field name="location" label="City, country" value={profile.location} onChange={(v) => set("location", v)} />
           <Field name="links" label="LinkedIn or portfolio" value={profile.links} onChange={(v) => set("links", v)} />
+        </div>
+        <div className="field photo-field">
+          <span className="label">Photo</span>
+          <div className="photo-row">
+            {photo ? <img src={photo} alt="Your photo" className="photo-preview" /> : <span className="photo-empty" aria-hidden="true" />}
+            <label className="btn-ghost file-btn">
+              {photo ? "Change photo" : "Add a photo"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onPhotoFile(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {photo && (
+              <button type="button" className="btn-link danger" onClick={onPhotoRemove}>
+                Remove
+              </button>
+            )}
+          </div>
+          <p className="hint">Optional. Common for jobs in Pakistan and the Gulf; leave it out for the UK, US and Canada. It stays in your browser.</p>
         </div>
         <Field
           name="skills"

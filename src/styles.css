@@ -233,7 +233,20 @@ button, input, textarea { font: inherit; color: inherit; }
 .error.inline { max-width: 794px; margin: 0 auto 12px; }
 
 .design-head { max-width: 840px; margin: 4px auto 6px; font-size: 14px; }
+.design-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
 .design-head p { margin: 0; }
+.swatches { display: flex; align-items: center; gap: 7px; }
+.swatch {
+  width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; padding: 0; cursor: pointer;
+  box-shadow: 0 0 0 1px #c3cbd8;
+}
+.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--teal); }
+.photo-row { display: flex; align-items: center; gap: 12px; }
+.photo-preview, .photo-empty { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
+.photo-empty { background: #eef1f6; border: 1px dashed #b8c1d0; }
+.file-btn { position: relative; overflow: hidden; display: inline-block; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn:focus-within { outline: 3px solid var(--teal); outline-offset: 2px; }
 .picker {
   display: flex;
   gap: 12px;

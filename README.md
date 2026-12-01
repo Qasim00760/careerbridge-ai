@@ -54,7 +54,7 @@ npm run build && npm start  # production build served by Express on port 3001
 1. Gemini reads the job ad and lists the requirements and the keywords screening software looks for. If Gemini is out of quota or busy, Groq answers instead.
 2. The resume and cover letter are written in parallel from the profile, using prompts kept as text files in `prompts/` (role, few shot example, step by step planning, JSON schema output).
 3. The server copies employers, dates and education from the profile, then checks keyword coverage, unsupported numbers and tools, and placeholders.
-4. The user picks one of 10 designs and downloads a text based PDF rendered by headless Chromium.
+4. The user picks one of 10 designs, a colour (6 per design) and an optional photo, then downloads a text based PDF rendered by headless Chromium.
 
 Details: [docs/how-it-works.md](docs/how-it-works.md). Reviewed example results: [examples/](examples/README.md).
 

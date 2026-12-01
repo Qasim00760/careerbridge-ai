@@ -7,6 +7,7 @@ import ScaledPage from "./components/ScaledPage";
 import TemplatePicker from "./components/TemplatePicker";
 import { templateById } from "./templates";
 import { buildExportCss } from "./lib/exportCss";
+import { preparePhoto } from "./lib/photo";
 import { coverLetterToPlainText, downloadText, resumeToPlainText, slug } from "./lib/text";
 import { emptyProfile, type Creativity, type GenerateResult, type Profile, type Tone } from "./types";
 
@@ -33,6 +34,24 @@ function loadDraft(): { profile: Profile; jobAd: string } | null {
   }
 }
 
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStored(key: string, value: unknown) {
+  try {
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage is optional */
+  }
+}
+
 export default function App() {
   const draft = useRef(loadDraft()).current;
   const [profile, setProfile] = useState<Profile>(draft?.profile ?? emptyProfile());
@@ -55,6 +74,32 @@ export default function App() {
   });
   const [pdfBusy, setPdfBusy] = useState(false);
   const template = templateById(templateId);
+  const [colors, setColors] = useState<Record<string, string>>(() => readStored("careerbridge-colors", {}));
+  const [photo, setPhoto] = useState<string | undefined>(() => readStored("careerbridge-photo", undefined));
+  const lookFor = (id: string) => ({ color: colors[id], photo });
+  const look = lookFor(template.id);
+
+  function chooseColor(color: string) {
+    const next = { ...colors, [template.id]: color };
+    if (color === template.colors[0]) delete next[template.id];
+    setColors(next);
+    writeStored("careerbridge-colors", next);
+  }
+
+  async function addPhoto(file: File) {
+    try {
+      const data = await preparePhoto(file);
+      setPhoto(data);
+      writeStored("careerbridge-photo", data);
+    } catch (err) {
+      setError({ message: (err as Error).message });
+    }
+  }
+
+  function removePhoto() {
+    setPhoto(undefined);
+    writeStored("careerbridge-photo", undefined);
+  }
 
   function chooseTemplate(id: string) {
     setTemplateId(id);
@@ -230,7 +275,14 @@ export default function App() {
           <h2 className="step">
             <span>1</span> Your details
           </h2>
-          <ProfileForm profile={profile} onChange={setProfile} invalidField={error?.field} />
+          <ProfileForm
+            profile={profile}
+            onChange={setProfile}
+            invalidField={error?.field}
+            photo={photo}
+            onPhotoFile={addPhoto}
+            onPhotoRemove={removePhoto}
+          />
 
           <h2 className="step">
             <span>2</span> The job
@@ -373,15 +425,37 @@ export default function App() {
                 <p>
                   <strong>Design:</strong> {template.name} <span className="muted">({template.bestFor})</span>
                 </p>
+                <div className="swatches" role="radiogroup" aria-label="Colour">
+                  <span className="muted small">Colour</span>
+                  {template.colors.map((c, i) => (
+                    <button
+                      type="button"
+                      role="radio"
+                      key={c}
+                      aria-checked={(colors[template.id] ?? template.colors[0]) === c}
+                      aria-label={i === 0 ? `Original colour ${c}` : `Colour ${c}`}
+                      className="swatch"
+                      style={{ background: c }}
+                      onClick={() => chooseColor(c)}
+                    />
+                  ))}
+                </div>
               </div>
               <TemplatePicker
                 value={template.id}
                 onChange={chooseTemplate}
                 render={(t) =>
                   tab === "resume" && result.resume ? (
-                    <ResumeDoc resume={result.resume} profile={usedProfile} keywords={[]} template={t} />
+                    <ResumeDoc resume={result.resume} profile={usedProfile} keywords={[]} template={t} look={lookFor(t.id)} />
                   ) : result.coverLetter ? (
-                    <CoverLetterDoc letter={result.coverLetter} profile={usedProfile} keywords={[]} template={t} headline={result.resume?.headline ?? result.analysis.job_title} />
+                    <CoverLetterDoc
+                      letter={result.coverLetter}
+                      profile={usedProfile}
+                      keywords={[]}
+                      template={t}
+                      look={lookFor(t.id)}
+                      headline={result.resume?.headline ?? result.analysis.job_title}
+                    />
                   ) : null
                 }
               />
@@ -389,7 +463,7 @@ export default function App() {
               <div className={`sheet ${busy === tab ? "dim" : ""}`}>
                 <ScaledPage id="doc-page">
                   {doc && tab === "resume" && result.resume && (
-                    <ResumeDoc resume={result.resume} profile={usedProfile} keywords={keywords} template={template} />
+                    <ResumeDoc resume={result.resume} profile={usedProfile} keywords={keywords} template={template} look={look} />
                   )}
                   {doc && tab === "coverLetter" && result.coverLetter && (
                     <CoverLetterDoc
@@ -397,6 +471,7 @@ export default function App() {
                       profile={usedProfile}
                       keywords={keywords}
                       template={template}
+                      look={look}
                       headline={result.resume?.headline ?? result.analysis.job_title}
                     />
                   )}

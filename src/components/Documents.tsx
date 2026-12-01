@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { Template } from "../templates";
 import type { CoverLetter, Profile, Resume } from "../types";
 import Marked from "./Marked";
@@ -44,9 +44,19 @@ function Section({ title, children, className = "" }: { title: string; children:
   );
 }
 
-function Header({ profile, headline, inSidebar }: { profile: Profile; headline: string; inSidebar?: boolean }) {
+export interface Look {
+  /** Brand colour override, or undefined for the design's own colour. */
+  color?: string;
+  /** Photo as a data URL, or undefined for none. */
+  photo?: string;
+}
+
+const lookStyle = (look?: Look) => (look?.color ? ({ "--brand": look.color } as CSSProperties) : undefined);
+
+function Header({ profile, headline, inSidebar, photo }: { profile: Profile; headline: string; inSidebar?: boolean; photo?: string }) {
   return (
-    <header className="d-head">
+    <header className={`d-head${photo ? " has-photo" : ""}`}>
+      {photo && <img className="d-photo" src={photo} alt="" />}
       <div className="d-avatar" aria-hidden="true">
         {initials(profile.fullName)}
       </div>
@@ -59,7 +69,19 @@ function Header({ profile, headline, inSidebar }: { profile: Profile; headline: 
   );
 }
 
-export function ResumeDoc({ resume, profile, keywords, template }: { resume: Resume; profile: Profile; keywords: string[]; template: Template }) {
+export function ResumeDoc({
+  resume,
+  profile,
+  keywords,
+  template,
+  look,
+}: {
+  resume: Resume;
+  profile: Profile;
+  keywords: string[];
+  template: Template;
+  look?: Look;
+}) {
   const M = ({ t }: { t: string }) => <Marked text={t} keywords={keywords} />;
 
   const summary = (
@@ -128,17 +150,17 @@ export function ResumeDoc({ resume, profile, keywords, template }: { resume: Res
   if (template.layout === "sidebar-left" || template.layout === "sidebar-right") {
     const side = (
       <aside className="d-side">
-        {template.layout === "sidebar-left" && <Header profile={profile} headline={resume.headline} inSidebar />}
+        {template.layout === "sidebar-left" && <Header profile={profile} headline={resume.headline} inSidebar photo={look?.photo} />}
         {contactBlock}
         {skills}
         {education}
       </aside>
     );
     return (
-      <article className={cls} aria-label="Resume">
+      <article className={cls} aria-label="Resume" style={lookStyle(look)}>
         {template.layout === "sidebar-left" && side}
         <div className="d-main">
-          {template.layout === "sidebar-right" && <Header profile={profile} headline={resume.headline} />}
+          {template.layout === "sidebar-right" && <Header profile={profile} headline={resume.headline} photo={look?.photo} />}
           {summary}
           {experience}
         </div>
@@ -148,8 +170,8 @@ export function ResumeDoc({ resume, profile, keywords, template }: { resume: Res
   }
 
   return (
-    <article className={cls} aria-label="Resume">
-      <Header profile={profile} headline={resume.headline} />
+    <article className={cls} aria-label="Resume" style={lookStyle(look)}>
+      <Header profile={profile} headline={resume.headline} photo={look?.photo} />
       <div className="d-main">
         {summary}
         {skills}
@@ -166,16 +188,18 @@ export function CoverLetterDoc({
   keywords,
   template,
   headline,
+  look,
 }: {
   letter: CoverLetter;
   profile: Profile;
   keywords: string[];
   template: Template;
   headline: string;
+  look?: Look;
 }) {
   return (
-    <article className={`page letter tpl-${template.id} layout-letter`} aria-label="Cover letter">
-      <Header profile={profile} headline={headline} />
+    <article className={`page letter tpl-${template.id} layout-letter`} aria-label="Cover letter" style={lookStyle(look)}>
+      <Header profile={profile} headline={headline} photo={look?.photo} />
       <div className="d-main d-letter">
         <p className="d-date">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
         <p>{letter.greeting}</p>
