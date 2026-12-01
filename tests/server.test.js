@@ -364,5 +364,6 @@ describe("fact guards", () => {
     expect(unsupportedKeywords(["Google Analytics 4", "Google Ads", "ROAS"], "Tracked results in Google Analytics 4 and Google Ads", "Google Analytics, Google Ads")).toEqual([
       "Google Analytics 4",
     ]);
+    expect(unsupportedKeywords(["dashboards"], "Built dashboards", "Made a dashboard in power bi")).toEqual([]);
   });
 });

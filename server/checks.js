@@ -22,13 +22,22 @@ export function coverLetterToText(letter) {
   return [letter.greeting, ...letter.paragraphs, letter.closing, letter.signature].join("\n\n");
 }
 
+/** True if the term appears in the normalised text, allowing a plural or singular form ("dashboard" and "dashboards"). */
+function hasTerm(hay, term) {
+  const n = normalise(term);
+  if (hay.includes(n)) return true;
+  const core = n.trim();
+  if (core.endsWith("s") && hay.includes(` ${core.slice(0, -1)} `)) return true;
+  return hay.includes(` ${core}s `);
+}
+
 /** Which job keywords appear word for word in the text. */
 export function keywordCoverage(keywords, text) {
   const hay = normalise(text);
   const unique = [...new Map(keywords.filter(Boolean).map((k) => [k.toLowerCase(), k])).values()];
   const matched = [];
   const missing = [];
-  for (const k of unique) (hay.includes(normalise(k)) ? matched : missing).push(k);
+  for (const k of unique) (hasTerm(hay, k) ? matched : missing).push(k);
   return { matched, missing, score: unique.length ? Math.round((matched.length / unique.length) * 100) : 0 };
 }
 
@@ -58,7 +67,7 @@ export function unsupportedNumbers(text, profileText) {
 /** Tool names from the job keywords that appear in the output but nowhere in the profile. */
 export function unsupportedKeywords(keywords, text, profileText) {
   const hay = normalise(profileText);
-  return keywordCoverage(keywords, text).matched.filter((k) => !hay.includes(normalise(k)));
+  return keywordCoverage(keywords, text).matched.filter((k) => !hasTerm(hay, k));
 }
 
 const PLACEHOLDER = /\[[^\]]{2,40}\]|\{\{|lorem ipsum|insert /i;

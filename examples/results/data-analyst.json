@@ -1,0 +1,169 @@
+{
+  "label": "Junior Data Analyst",
+  "tone": "formal",
+  "model": "gemini-3.6-flash",
+  "analysis": {
+    "job_title": "Junior Data Analyst",
+    "company": "TechNova Solutions",
+    "seniority": "Junior",
+    "must_have": [
+      "Bachelor's degree in Computer Science, Statistics or a related field",
+      "Strong SQL skills",
+      "Experience with Power BI or Tableau",
+      "Working knowledge of Python (pandas) for data cleaning",
+      "Good written and verbal communication in English",
+      "0 to 1 year of experience; internships count"
+    ],
+    "nice_to_have": [
+      "Experience with retail or sales data",
+      "Knowledge of DAX",
+      "Familiarity with Git"
+    ],
+    "keywords": [
+      "SQL",
+      "Power BI",
+      "Python",
+      "pandas",
+      "Tableau",
+      "DAX",
+      "Git",
+      "Computer Science",
+      "Statistics",
+      "dashboards",
+      "data cleaning",
+      "verbal communication",
+      "written communication",
+      "ad hoc analysis"
+    ],
+    "responsibilities": [
+      "Collect, clean, and validate client point of sale data",
+      "Write SQL queries to extract and combine data across tables",
+      "Build and maintain Power BI dashboards",
+      "Prepare weekly reports and present insights to client stakeholders",
+      "Collaborate with senior analysts on ad hoc analysis requests"
+    ]
+  },
+  "resume": {
+    "headline": "Junior Data Analyst",
+    "summary": "Recent BS Computer Science graduate with hands-on internship experience performing data cleaning, building dashboards, and extracting insights using SQL and Python. Proven ability to prepare reports and deliver clear weekly presentations to stakeholders. Seeking to apply analytical skills and technical knowledge as a Junior Data Analyst.",
+    "skills": [
+      "SQL",
+      "Power BI",
+      "Python",
+      "pandas",
+      "data cleaning",
+      "dashboards",
+      "statistics",
+      "Excel",
+      "matplotlib",
+      "communication"
+    ],
+    "experience": [
+      {
+        "role": "Data Analysis Intern",
+        "company": "UrbanPlot Analytics",
+        "location": "Islamabad",
+        "dates": "Jun 2025 to Sep 2025",
+        "bullets": [
+          "Built a Power BI dashboard for the sales team showing price trends across 5 cities",
+          "Wrote SQL queries to extract monthly listing counts categorized by city",
+          "Executed data cleaning on property listing data using pandas, effectively removing duplicates and correcting price inaccuracies",
+          "Presented analytical findings and weekly reports to the manager every Friday"
+        ]
+      },
+      {
+        "role": "Teaching Assistant",
+        "company": "Northern Valley University",
+        "location": "Mansehra",
+        "dates": "Feb 2024 to Jun 2025",
+        "bullets": [
+          "Assisted 60 students with laboratory coursework in Introduction to Statistics",
+          "Evaluated weekly assignments and conducted review sessions prior to examinations"
+        ]
+      }
+    ],
+    "education": [
+      {
+        "degree": "BS Computer Science",
+        "institution": "Northern Valley University",
+        "dates": "2021 to 2025",
+        "details": "Final year project on predicting student dropout with machine learning."
+      }
+    ],
+    "keywords_used": [
+      "SQL",
+      "Power BI",
+      "Python",
+      "pandas",
+      "Computer Science",
+      "statistics",
+      "dashboards",
+      "data cleaning",
+      "communication"
+    ],
+    "gaps": [
+      "The profile does not show experience with Tableau, DAX, or Git.",
+      "The profile does not explicitly show experience with retail/sales data (internship was focused on real estate property listings).",
+      "The profile does not mention specific experience handling point of sale data or formal ad hoc analysis collaboration."
+    ]
+  },
+  "coverLetter": {
+    "greeting": "Dear Hiring Manager,",
+    "paragraphs": [
+      "I am writing to express my strong interest in the Junior Data Analyst position at TechNova Solutions. As a BS Computer Science graduate with hands-on internship experience utilizing SQL, Python, and Power BI, I am eager to apply my technical background to support your team in delivering actionable data insights.",
+      "During my internship as a Data Analysis Intern at UrbanPlot Analytics, I cleaned property listing data using Python and pandas to remove duplicates and fix inaccurate pricing. I wrote SQL queries to pull monthly listing counts across cities and built a Power BI dashboard for the sales team to visualize price trends. Additionally, I presented my findings weekly to my manager, which strengthened my verbal and written communication skills. My academic background also includes serving as a Teaching Assistant for an Introduction to Statistics course, where I supported 60 students with lab work and assignments.",
+      "I would welcome the opportunity to discuss how my background in computer science, statistics, and data cleaning aligns with the needs of TechNova Solutions. Thank you for your time and consideration."
+    ],
+    "closing": "Best regards,",
+    "signature": "Ayesha Khan"
+  },
+  "checks": {
+    "resumeWarnings": [],
+    "coverLetterWarnings": [
+      "The cover letter mentions written communication, which your profile does not. Remove them unless you really have this experience."
+    ],
+    "resumeKeywords": {
+      "matched": [
+        "SQL",
+        "Power BI",
+        "Python",
+        "pandas",
+        "Computer Science",
+        "Statistics",
+        "dashboards",
+        "data cleaning"
+      ],
+      "missing": [
+        "Tableau",
+        "DAX",
+        "Git",
+        "verbal communication",
+        "written communication",
+        "ad hoc analysis"
+      ],
+      "score": 57
+    },
+    "coverLetterWords": 183,
+    "coverLetterKeywords": {
+      "matched": [
+        "SQL",
+        "Power BI",
+        "Python",
+        "pandas",
+        "Computer Science",
+        "Statistics",
+        "dashboards",
+        "data cleaning",
+        "written communication"
+      ],
+      "missing": [
+        "Tableau",
+        "DAX",
+        "Git",
+        "verbal communication",
+        "ad hoc analysis"
+      ],
+      "score": 64
+    }
+  }
+}

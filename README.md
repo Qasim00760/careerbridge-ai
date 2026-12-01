@@ -4,7 +4,7 @@ A web app that reads a job advertisement and writes a resume and cover letter ma
 
 ## Live Demo
 
-https://careerbridge-ai.vercel.app
+https://careerbridge-ai-delta.vercel.app
 
 ## Tech Stack
 
@@ -47,7 +47,7 @@ npm run build && npm start  # production build served by Express on port 3001
 
 ## Screenshots
 
-![Resume tailored to a Junior Data Analyst job, with matched keywords marked](docs/screenshots/app.png)
+![Resume tailored to a Junior Data Analyst job in the Navy Sidebar design, with matched keywords marked](docs/screenshots/app.png)
 
 ## How It Works
 
@@ -72,11 +72,17 @@ Prompting techniques used:
 After writing, the server checks every result without another model call:
 
 - **Keyword coverage**: which job keywords appear word for word in the resume and in the letter. Matched keywords are marked in the document.
-- **Invented facts**: any employer or school that is not in the user's profile is flagged.
 - **Placeholders and length**: text such as `[Company]`, and letters under 150 or over 450 words.
+- **Unsupported numbers and tools**: figures, and job keywords such as "Google Analytics 4", that appear in the output but not in the profile.
 - **Gaps**: requirements the profile does not support are listed as advice, not written into the resume.
 
+Employers, job titles, dates, locations and education are copied from the profile by the server after the model answers, so the model can reword bullets but cannot change the record.
+
 The user can switch tone (formal, friendly, confident) and rewrite one document without reading the job ad again.
+
+## Example Results
+
+[`examples/`](examples/README.md) has three real runs (data analyst, frontend developer, digital marketing) with the raw output, the app's checks, and a line by line review against each profile. In short: Gemini kept to the facts in two of three cases; the Groq fallback run added activities the candidate never mentioned, which is why the app copies employers, dates and education from the profile in code and asks the user to read every document before sending it.
 
 ## Designs and PDF Export
 
@@ -101,6 +107,7 @@ src/templates.ts       the 10 resume designs
 src/templates.css      design styles shared by the preview and the PDF
 prompts/               system, job analysis, resume, cover letter and few shot prompts
 src/                   React app
-examples/              sample profiles and job ads, and example results
+examples/              sample profiles and job ads, and example results with a review
+scripts/               re-runs checks on saved examples
 tests/                 Vitest tests
 ```
