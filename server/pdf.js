@@ -55,7 +55,9 @@ export function pdfRoute({ render, limiter = rateLimit({ max: 40 }) } = {}) {
     const origin = `${req.protocol}://${req.get("host")}`;
     const doc = buildPdfDocument({ ...parsed.data, origin });
     try {
-      const pdf = await (render ?? renderPdf)(doc, origin);
+      const timings = {};
+      const pdf = await (render ?? renderPdf)(doc, origin, timings);
+      res.set("Server-Timing", Object.entries(timings).map(([k, v]) => `${k};dur=${v}`).join(", "));
       res.set({
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${parsed.data.title.replace(/[^a-z0-9-]+/gi, "-")}.pdf"`,
@@ -70,8 +72,14 @@ export function pdfRoute({ render, limiter = rateLimit({ max: 40 }) } = {}) {
   return router;
 }
 
-export async function renderPdf(doc, origin) {
+export async function renderPdf(doc, origin, timings = {}) {
+  let t = Date.now();
+  const lap = (name) => {
+    timings[name] = Date.now() - t;
+    t = Date.now();
+  };
   const browser = await getBrowser();
+  lap("browser");
   const page = await browser.newPage();
   try {
     await page.setJavaScriptEnabled(false);
@@ -82,8 +90,12 @@ export async function renderPdf(doc, origin) {
       if (url.startsWith("data:") || url === "about:blank") r.continue();
       else r.abort();
     });
-    await page.setContent(doc, { waitUntil: "networkidle0", timeout: 25_000 });
-    return await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+    // Fonts are inline data URLs, so the page is complete once it has loaded.
+    await page.setContent(doc, { waitUntil: "load", timeout: 25_000 });
+    lap("content");
+    const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+    lap("pdf");
+    return pdf;
   } finally {
     await page.close().catch(() => {});
   }
