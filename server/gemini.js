@@ -48,7 +48,7 @@ export function rankFlashModels(names) {
 
 export const pickFlashModel = (names) => rankFlashModels(names)[0] ?? null;
 
-const statusOf = (err) => err?.status ?? err?.code;
+const statusOf = (err) => err?.status ?? err?.code ?? (err?.name === "TimeoutError" || err?.name === "AbortError" ? 504 : undefined);
 const BUSY = new Set([429, 500, 503, 504]);
 const MAX_MODELS = 4;
 
@@ -61,6 +61,7 @@ export function createGeminiGenerator({
   model = process.env.GEMINI_MODEL || "",
   client: injected,
   retryDelayMs = 1500,
+  timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 45_000,
 } = {}) {
   let client = injected;
   let candidates = model ? [model] : [];
@@ -95,6 +96,8 @@ export function createGeminiGenerator({
           responseMimeType: "application/json",
           responseJsonSchema: cleanSchema(schema),
           ...(thinking && { thinkingConfig: { thinkingLevel } }),
+          // A stuck call must fail in time for the backup provider to answer.
+          abortSignal: AbortSignal.timeout(timeoutMs),
         },
       });
     } catch (err) {
@@ -122,7 +125,8 @@ export function createGeminiGenerator({
     if (!candidates.length) candidates = [DEFAULT_MODEL];
 
     let lastErr;
-    for (let i = 0; i < Math.min(candidates.length, MAX_MODELS); i++) {
+    let timedOut = false;
+    for (let i = 0; i < Math.min(candidates.length, MAX_MODELS) && !timedOut; i++) {
       const name = candidates[i];
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -134,6 +138,10 @@ export function createGeminiGenerator({
           lastErr = err;
           const status = statusOf(err);
           console.error("Gemini call failed", { model: name, status, message: String(err?.message).slice(0, 300) });
+          if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+            timedOut = true; // Gemini is too slow right now; let the backup provider answer instead of waiting again
+            break;
+          }
           if (status === 400 || status === 401 || status === 403) {
             throw new ModelError(`Gemini rejected the request (${status}). Check the API key in the hosting settings.`, 502);
           }
@@ -145,7 +153,7 @@ export function createGeminiGenerator({
           break; // missing, still busy or unknown: try the next model
         }
       }
-      if (i === candidates.length - 1) await listModels();
+      if (!timedOut && i === candidates.length - 1) await listModels();
     }
 
     const status = statusOf(lastErr);

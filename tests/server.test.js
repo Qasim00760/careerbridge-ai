@@ -158,6 +158,20 @@ describe("model fallback", () => {
     expect(tried).toEqual(["gemini-3.6-flash", "gemini-3.5-flash"]);
   });
 
+  it("gives up on a stuck model in time and reports it as busy", async () => {
+    const client = {
+      models: {
+        list: async () => [],
+        generateContent: ({ config }) =>
+          new Promise((_, reject) => config.abortSignal.addEventListener("abort", () => reject(Object.assign(new Error("t"), { name: "TimeoutError" })))),
+      },
+    };
+    const generate = createGeminiGenerator({ client, model: "gemini-3.6-flash", retryDelayMs: 0, timeoutMs: 20 });
+    const started = Date.now();
+    await expect(generate({ system: "", prompt: "", schema: {}, temperature: 0 })).rejects.toMatchObject({ status: 503 });
+    expect(Date.now() - started).toBeLessThan(500); // one timeout, no retries
+  });
+
   it("stops at once on a bad API key", async () => {
     const client = { models: { generateContent: async () => { throw Object.assign(new Error("bad"), { status: 403 }); } } };
     const generate = createGeminiGenerator({ client, retryDelayMs: 0 });
