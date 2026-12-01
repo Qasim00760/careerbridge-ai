@@ -1,94 +1,195 @@
-import { contactLine } from "../lib/text";
+import type { ReactNode } from "react";
+import type { Template } from "../templates";
 import type { CoverLetter, Profile, Resume } from "../types";
 import Marked from "./Marked";
 
-export function ResumeDoc({ resume, profile, keywords }: { resume: Resume; profile: Profile; keywords: string[] }) {
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+
+function Contact({ profile, stacked }: { profile: Profile; stacked?: boolean }) {
+  const items = [profile.location, profile.email, profile.phone, profile.links].filter(Boolean);
+  if (stacked)
+    return (
+      <ul className="d-contact stacked">
+        {items.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+    );
   return (
-    <article className="page resume" aria-label="Resume">
-      <header className="r-head">
+    <p className="d-contact">
+      {items.map((x, i) => (
+        <span key={x}>
+          {x}
+          {i < items.length - 1 && <span className="d-dot"> | </span>}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Section({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`d-section ${className}`}>
+      <h2>
+        <span>{title}</span>
+      </h2>
+      <div className="d-body">{children}</div>
+    </section>
+  );
+}
+
+function Header({ profile, headline, inSidebar }: { profile: Profile; headline: string; inSidebar?: boolean }) {
+  return (
+    <header className="d-head">
+      <div className="d-avatar" aria-hidden="true">
+        {initials(profile.fullName)}
+      </div>
+      <div className="d-id">
         <h1>{profile.fullName}</h1>
-        <p className="r-headline">{resume.headline}</p>
-        <p className="r-contact">{contactLine(profile)}</p>
-      </header>
+        <p className="d-headline">{headline}</p>
+        {!inSidebar && <Contact profile={profile} />}
+      </div>
+    </header>
+  );
+}
 
-      <section>
-        <h2>Summary</h2>
-        <p>
-          <Marked text={resume.summary} keywords={keywords} />
-        </p>
-      </section>
+export function ResumeDoc({ resume, profile, keywords, template }: { resume: Resume; profile: Profile; keywords: string[]; template: Template }) {
+  const M = ({ t }: { t: string }) => <Marked text={t} keywords={keywords} />;
 
-      <section>
-        <h2>Skills</h2>
-        <p className="r-skills">
-          {resume.skills.map((s, i) => (
-            <span key={i}>
-              <Marked text={s} keywords={keywords} />
-              {i < resume.skills.length - 1 && <span className="sep"> / </span>}
-            </span>
-          ))}
-        </p>
-      </section>
-
-      <section>
-        <h2>Experience</h2>
-        {resume.experience.map((e, i) => (
-          <div className="r-job" key={i}>
-            <div className="r-job-head">
-              <p>
-                <strong>{e.role}</strong>, {e.company}
-                {e.location && <span className="muted">, {e.location}</span>}
-              </p>
-              <p className="r-dates">{e.dates}</p>
-            </div>
-            <ul>
-              {e.bullets.map((b, j) => (
-                <li key={j}>
-                  <Marked text={b} keywords={keywords} />
-                </li>
-              ))}
-            </ul>
-          </div>
+  const summary = (
+    <Section title="Profile" className="s-summary">
+      <p>
+        <M t={resume.summary} />
+      </p>
+    </Section>
+  );
+  const skills = (
+    <Section title="Skills" className="s-skills">
+      <ul className="d-skills">
+        {resume.skills.map((s) => (
+          <li key={s}>
+            <M t={s} />
+          </li>
         ))}
-      </section>
-
-      <section>
-        <h2>Education</h2>
-        {resume.education.map((e, i) => (
-          <div className="r-job" key={i}>
-            <div className="r-job-head">
-              <p>
-                <strong>{e.degree}</strong>, {e.institution}
-              </p>
-              <p className="r-dates">{e.dates}</p>
-            </div>
-            {e.details && <p className="r-detail">{e.details}</p>}
+      </ul>
+    </Section>
+  );
+  const experience = (
+    <Section title="Experience" className="s-exp">
+      {resume.experience.map((e, i) => (
+        <div className="d-item" key={i}>
+          <div className="d-item-head">
+            <p className="d-role">{e.role}</p>
+            <p className="d-dates">{e.dates}</p>
           </div>
-        ))}
-      </section>
+          <p className="d-org">
+            {e.company}
+            {e.location && <span className="d-loc">, {e.location}</span>}
+          </p>
+          <ul className="d-bullets">
+            {e.bullets.map((b, j) => (
+              <li key={j}>
+                <M t={b} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </Section>
+  );
+  const education = (
+    <Section title="Education" className="s-edu">
+      {resume.education.map((e, i) => (
+        <div className="d-item" key={i}>
+          <div className="d-item-head">
+            <p className="d-role">{e.degree}</p>
+            <p className="d-dates">{e.dates}</p>
+          </div>
+          <p className="d-org">{e.institution}</p>
+          {e.details && <p className="d-detail">{e.details}</p>}
+        </div>
+      ))}
+    </Section>
+  );
+  const contactBlock = (
+    <Section title="Contact" className="s-contact">
+      <Contact profile={profile} stacked />
+    </Section>
+  );
+
+  const cls = `page resume tpl-${template.id} layout-${template.layout}`;
+
+  if (template.layout === "sidebar-left" || template.layout === "sidebar-right") {
+    const side = (
+      <aside className="d-side">
+        {template.layout === "sidebar-left" && <Header profile={profile} headline={resume.headline} inSidebar />}
+        {contactBlock}
+        {skills}
+        {education}
+      </aside>
+    );
+    return (
+      <article className={cls} aria-label="Resume">
+        {template.layout === "sidebar-left" && side}
+        <div className="d-main">
+          {template.layout === "sidebar-right" && <Header profile={profile} headline={resume.headline} />}
+          {summary}
+          {experience}
+        </div>
+        {template.layout === "sidebar-right" && side}
+      </article>
+    );
+  }
+
+  return (
+    <article className={cls} aria-label="Resume">
+      <Header profile={profile} headline={resume.headline} />
+      <div className="d-main">
+        {summary}
+        {skills}
+        {experience}
+        {education}
+      </div>
     </article>
   );
 }
 
-export function CoverLetterDoc({ letter, profile, keywords }: { letter: CoverLetter; profile: Profile; keywords: string[] }) {
+export function CoverLetterDoc({
+  letter,
+  profile,
+  keywords,
+  template,
+  headline,
+}: {
+  letter: CoverLetter;
+  profile: Profile;
+  keywords: string[];
+  template: Template;
+  headline: string;
+}) {
   return (
-    <article className="page letter" aria-label="Cover letter">
-      <header className="l-head">
-        <p className="l-name">{profile.fullName}</p>
-        <p className="r-contact">{contactLine(profile)}</p>
-        <p className="l-date">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
-      </header>
-      <p>{letter.greeting}</p>
-      {letter.paragraphs.map((p, i) => (
-        <p key={i}>
-          <Marked text={p} keywords={keywords} />
+    <article className={`page letter tpl-${template.id} layout-letter`} aria-label="Cover letter">
+      <Header profile={profile} headline={headline} />
+      <div className="d-main d-letter">
+        <p className="d-date">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
+        <p>{letter.greeting}</p>
+        {letter.paragraphs.map((p, i) => (
+          <p key={i}>
+            <Marked text={p} keywords={keywords} />
+          </p>
+        ))}
+        <p className="d-close">
+          {letter.closing}
+          <br />
+          <strong>{letter.signature}</strong>
         </p>
-      ))}
-      <p className="l-close">
-        {letter.closing}
-        <br />
-        {letter.signature}
-      </p>
+      </div>
     </article>
   );
 }

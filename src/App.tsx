@@ -3,6 +3,10 @@ import samples from "../examples/samples.json";
 import { CoverLetterDoc, ResumeDoc } from "./components/Documents";
 import MatchPanel from "./components/MatchPanel";
 import ProfileForm from "./components/ProfileForm";
+import ScaledPage from "./components/ScaledPage";
+import TemplatePicker from "./components/TemplatePicker";
+import { templateById } from "./templates";
+import { buildExportCss } from "./lib/exportCss";
 import { coverLetterToPlainText, downloadText, resumeToPlainText, slug } from "./lib/text";
 import { emptyProfile, type Creativity, type GenerateResult, type Profile, type Tone } from "./types";
 
@@ -42,6 +46,24 @@ export default function App() {
   const [stage, setStage] = useState("");
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const [highlight, setHighlight] = useState(true);
+  const [templateId, setTemplateId] = useState(() => {
+    try {
+      return localStorage.getItem("careerbridge-template") ?? "classic";
+    } catch {
+      return "classic";
+    }
+  });
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const template = templateById(templateId);
+
+  function chooseTemplate(id: string) {
+    setTemplateId(id);
+    try {
+      localStorage.setItem("careerbridge-template", id);
+    } catch {
+      /* storage is optional */
+    }
+  }
   const [copied, setCopied] = useState(false);
   const workspaceRef = useRef<HTMLElement>(null);
 
@@ -144,11 +166,36 @@ export default function App() {
     }
   }
 
-  function printPdf() {
-    const title = document.title;
-    document.title = fileBase();
-    window.print();
-    document.title = title;
+  /** Send the page as shown (without keyword marks) to the server, which returns a real text PDF. */
+  async function downloadPdf() {
+    const pageEl = document.querySelector("#doc-page .page");
+    if (!pageEl) return;
+    setPdfBusy(true);
+    setError(null);
+    try {
+      const clone = pageEl.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll("mark").forEach((m) => m.replaceWith(document.createTextNode(m.textContent ?? "")));
+      const css = await buildExportCss(pageEl);
+      const res = await fetch("/api/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ html: clone.outerHTML, css, title: fileBase() }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Could not create the PDF.");
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = Object.assign(document.createElement("a"), { href: url, download: `${fileBase()}.pdf` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (err) {
+      setError({ message: (err as Error).message });
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   return (
@@ -236,7 +283,7 @@ export default function App() {
             <button className="btn-primary" type="submit" disabled={busy !== null}>
               {busy === "all" ? "Writing..." : result ? "Write both again" : "Write my resume and cover letter"}
             </button>
-            {error && (
+            {error && !result && (
               <p className="error" role="alert">
                 {error.message}
               </p>
@@ -302,8 +349,8 @@ export default function App() {
                   <button className="btn-ghost" onClick={() => downloadText(`${fileBase()}.txt`, plainText())}>
                     Download .txt
                   </button>
-                  <button className="btn-dark" onClick={printPdf}>
-                    Download PDF
+                  <button className="btn-dark" onClick={downloadPdf} disabled={pdfBusy}>
+                    {pdfBusy ? "Making PDF..." : "Download PDF"}
                   </button>
                 </div>
               </div>
@@ -316,11 +363,44 @@ export default function App() {
                 label={tab === "resume" ? "resume" : "letter"}
               />
 
-              <div className={`sheet ${busy === tab ? "dim" : ""}`} id="print-area">
-                {doc && tab === "resume" && result.resume && <ResumeDoc resume={result.resume} profile={usedProfile} keywords={keywords} />}
-                {doc && tab === "coverLetter" && result.coverLetter && (
-                  <CoverLetterDoc letter={result.coverLetter} profile={usedProfile} keywords={keywords} />
-                )}
+              {error && busy === null && (
+                <p className="error inline" role="alert">
+                  {error.message}
+                </p>
+              )}
+
+              <div className="design-head">
+                <p>
+                  <strong>Design:</strong> {template.name} <span className="muted">({template.bestFor})</span>
+                </p>
+              </div>
+              <TemplatePicker
+                value={template.id}
+                onChange={chooseTemplate}
+                render={(t) =>
+                  tab === "resume" && result.resume ? (
+                    <ResumeDoc resume={result.resume} profile={usedProfile} keywords={[]} template={t} />
+                  ) : result.coverLetter ? (
+                    <CoverLetterDoc letter={result.coverLetter} profile={usedProfile} keywords={[]} template={t} headline={result.resume?.headline ?? result.analysis.job_title} />
+                  ) : null
+                }
+              />
+
+              <div className={`sheet ${busy === tab ? "dim" : ""}`}>
+                <ScaledPage id="doc-page">
+                  {doc && tab === "resume" && result.resume && (
+                    <ResumeDoc resume={result.resume} profile={usedProfile} keywords={keywords} template={template} />
+                  )}
+                  {doc && tab === "coverLetter" && result.coverLetter && (
+                    <CoverLetterDoc
+                      letter={result.coverLetter}
+                      profile={usedProfile}
+                      keywords={keywords}
+                      template={template}
+                      headline={result.resume?.headline ?? result.analysis.job_title}
+                    />
+                  )}
+                </ScaledPage>
               </div>
               <p className="meta muted small">
                 Written by {result.meta.model || "Gemini"}, tone {result.meta.tone}, temperature {result.meta.temperature}.

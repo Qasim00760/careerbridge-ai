@@ -5,6 +5,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/pdf",
+      "destination": "/api/pdf"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api"
     }
@@ -13,6 +17,10 @@
     "api/index.js": {
       "maxDuration": 300,
       "includeFiles": "prompts/**"
+    },
+    "api/pdf.js": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
     }
   }
 }

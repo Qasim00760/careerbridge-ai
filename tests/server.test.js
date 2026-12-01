@@ -244,3 +244,26 @@ describe("POST /api/generate", () => {
     expect((await request(app).post("/api/generate").send(body)).status).toBe(429);
   });
 });
+
+describe("POST /api/pdf", () => {
+  it("returns a PDF built from the page and blocks script and outside requests", async () => {
+    const { pdfRoute, buildPdfDocument } = await import("../server/pdf.js");
+    let seen;
+    const app = createApp({ generate: fakeGenerate(), limiter: noLimit, before: [pdfRoute({ limiter: noLimit, render: async (doc) => ((seen = doc), Buffer.from("%PDF-1.7 test")) })] });
+    const res = await request(app)
+      .post("/api/pdf")
+      .send({ html: '<article class="page resume tpl-classic">Ayesha Khan resume body text</article>', css: ".page{color:red}</style><script>x</script>", title: "ayesha-khan-resume" });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.headers["content-disposition"]).toContain("ayesha-khan-resume.pdf");
+    expect(seen).toContain("Ayesha Khan resume body text");
+    expect(seen).not.toMatch(/<\/style><script>/);
+    expect(buildPdfDocument({ html: "<p>x</p>", css: "", title: "<b>", origin: "http://x" })).toContain("<title>b</title>");
+  });
+
+  it("rejects an empty export", async () => {
+    const { pdfRoute } = await import("../server/pdf.js");
+    const app = createApp({ generate: fakeGenerate(), limiter: noLimit, before: [pdfRoute({ limiter: noLimit, render: async () => Buffer.from("") })] });
+    expect((await request(app).post("/api/pdf").send({ html: "", css: "" })).status).toBe(400);
+  });
+});

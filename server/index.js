@@ -3,8 +3,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createApp } from "./app.js";
+import { pdfRoute } from "./pdf.js";
 
-const app = createApp();
+const app = createApp({ before: [pdfRoute()] });
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 
 // After `npm run build`, the same server also serves the web app.

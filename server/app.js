@@ -1,27 +1,15 @@
 import express from "express";
+import { rateLimit } from "./rate-limit.js";
+export { rateLimit };
 import { createGeminiGenerator, ModelError } from "./gemini.js";
 import { analyzeJob, generateDocuments, writeDocument } from "./pipeline.js";
 import { analyzeRequestSchema, generateRequestSchema, writeRequestSchema } from "./schemas.js";
 
-/** Small fixed-window limiter. Per instance only, enough to stop one user draining the free quota. */
-export function rateLimit({ windowMs = 10 * 60 * 1000, max = 12 } = {}) {
-  const hits = new Map();
-  return (req, res, next) => {
-    const now = Date.now();
-    const key = req.headers["x-forwarded-for"]?.split(",")[0].trim() || req.ip;
-    const entry = hits.get(key);
-    if (!entry || now - entry.start > windowMs) hits.set(key, { start: now, count: 1 });
-    else if (++entry.count > max) {
-      res.set("Retry-After", String(Math.ceil((entry.start + windowMs - now) / 1000)));
-      return res.status(429).json({ error: "Too many requests. Please wait a few minutes and try again." });
-    }
-    next();
-  };
-}
-
-export function createApp({ generate = createGeminiGenerator(), limiter = rateLimit(), writeLimiter = rateLimit({ max: 36 }) } = {}) {
+export function createApp({ generate = createGeminiGenerator(), limiter = rateLimit(), writeLimiter = rateLimit({ max: 36 }), before = [] } = {}) {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", true);
+  for (const r of before) app.use(r); // routes with their own body limits, such as PDF export
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));

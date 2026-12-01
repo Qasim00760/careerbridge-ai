@@ -13,7 +13,8 @@ https://careerbridge-ai.vercel.app
 - React, TypeScript and Vite for the web app
 - Zod for request and response validation
 - Vitest and Supertest for tests
-- Vercel for hosting (static site plus one serverless function)
+- Puppeteer with serverless Chromium for PDF export
+- Vercel for hosting (static site plus two serverless functions)
 
 ## Getting Started
 
@@ -39,6 +40,7 @@ npm run build && npm start  # production build served by Express on port 3001
 | `GEMINI_API_KEY` | `AIza...` from [Google AI Studio](https://aistudio.google.com/apikey) | Yes |
 | `GEMINI_MODEL` | `gemini-flash-latest` | No |
 | `PORT` | `3001` | No |
+| `CHROME_PATH` | `C:\Program Files\Google\Chrome\Application\chrome.exe` | Only for local PDF export outside Linux |
 
 ## Screenshots
 
@@ -69,7 +71,13 @@ After writing, the server checks every result without another model call:
 - **Placeholders and length**: text such as `[Company]`, and letters under 150 or over 450 words.
 - **Gaps**: requirements the profile does not support are listed as advice, not written into the resume.
 
-The user can switch tone (formal, friendly, confident) and rewrite one document without reading the job ad again. Results can be copied, downloaded as text, or saved as a PDF through the browser's print dialog.
+The user can switch tone (formal, friendly, confident) and rewrite one document without reading the job ad again.
+
+## Designs and PDF Export
+
+There are 10 resume designs, each with its own layout, colours and fonts: Classic, Navy Sidebar, Clean Minimal, Executive, Coral Creative, Timeline, Sage Split, Tech Dark, Burgundy Elegant and Bold Statement. The picker shows each design with the user's own content, and the cover letter follows the chosen design.
+
+**Download PDF** sends the page as shown to `/api/pdf`, where headless Chromium (`puppeteer-core` with `@sparticuz/chromium`) prints it to an A4 PDF with real, selectable text that applicant tracking systems can read. The fonts the page uses are embedded in the request, so the renderer loads nothing from the network, and JavaScript is turned off while it renders. For local PDF export on Windows or macOS, set `CHROME_PATH` to your Chrome or Edge executable. Copy and plain text download are also available.
 
 ## Project Structure
 
@@ -80,6 +88,10 @@ server/pipeline.js     the three step generation flow
 server/gemini.js       Gemini client, retries, error messages
 server/checks.js       keyword coverage and fact checks
 server/prompts.js      loads and fills the prompt templates
+server/pdf.js          PDF export with headless Chromium
+api/pdf.js             Vercel serverless entry for PDF export
+src/templates.ts       the 10 resume designs
+src/templates.css      design styles shared by the preview and the PDF
 prompts/               system, job analysis, resume, cover letter and few shot prompts
 src/                   React app
 examples/              sample profiles and job ads, and example results
