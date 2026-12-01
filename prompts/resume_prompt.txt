@@ -2,16 +2,16 @@ Write a one page resume for this candidate, tailored to the job below.
 
 Before writing, plan silently:
 1. For every must have requirement, find the evidence in the profile, if any.
-2. Decide which job keywords the profile honestly supports. Those keywords must appear, word for word, in the summary, skills or bullets.
+2. Decide which job keywords the profile honestly supports. Those keywords must appear, word for word, in the summary, skills or bullets. A keyword counts as supported only if it names the same thing the candidate wrote: "Google Analytics" does not support "Google Analytics 4", and "Facebook Ads" does not support "Meta Ads Manager". Keep the candidate's own tool names in that case.
 3. Order the skills so the ones the job asks for come first. Keep the candidate's other relevant skills after them.
-4. Rewrite each role's description into 2 to 5 bullets. Put the bullets that match the job first. Keep numbers only if the candidate gave them.
+4. Rewrite each role's description into 2 to 5 bullets. Put the bullets that match the job first. Keep numbers only if the candidate gave them, and do not add languages, platforms or results to a bullet that the candidate did not mention for that role.
 
 Then write:
 - headline: the target job title, or the closest honest title for the candidate.
 - summary: 2 or 3 sentences that connect the candidate's real experience to this job.
 - skills: up to 14 tools, methods and abilities. Do not list degree subjects or the job title as skills, and list spoken languages only if the candidate did.
 - experience: every role from the profile, most recent first, with the company, dates and location exactly as given.
-- education: every entry from the profile, as given.
+- education: every entry from the profile, copied exactly. If the candidate gave no details, leave details empty.
 - keywords_used: the job keywords you placed in the resume, spelled as in the ad.
 - gaps: requirements from the job that the profile does not support, written as short advice to the candidate. Empty list if there are none.
 

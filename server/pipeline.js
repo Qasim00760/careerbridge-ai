@@ -18,6 +18,23 @@ export async function analyzeJob(jobAd, generate, opts = {}) {
   );
 }
 
+/**
+ * Facts the candidate typed (employers, titles, dates, places, education) are copied from the profile,
+ * so the model can only change the wording of bullets and the summary, never the record itself.
+ */
+export function pinFacts(resume, profile) {
+  const byCompany = new Map(profile.experience.map((e) => [e.company.trim().toLowerCase(), e]));
+  return {
+    ...resume,
+    skills: resume.skills.map((s) => s.trim()).filter(Boolean),
+    experience: resume.experience.map((e, i) => {
+      const src = byCompany.get(e.company.trim().toLowerCase()) ?? profile.experience[i];
+      return src ? { ...e, role: src.role, company: src.company, location: src.location, dates: src.dates } : e;
+    }),
+    education: profile.education.map((e) => ({ degree: e.degree, institution: e.institution, dates: e.dates, details: e.details })),
+  };
+}
+
 /** Write one document from an existing job analysis. */
 export async function writeDocument(part, req, generate, opts = {}) {
   const system = loadPrompt("system.txt");
@@ -27,7 +44,10 @@ export async function writeDocument(part, req, generate, opts = {}) {
   let resume = null;
   let coverLetter = null;
   if (part === "resume") {
-    resume = validate(resumeSchema, await generate({ system, prompt: buildResumePrompt(ctx), schema: jsonSchemas.resume, temperature }, opts), "resume");
+    resume = pinFacts(
+      validate(resumeSchema, await generate({ system, prompt: buildResumePrompt(ctx), schema: jsonSchemas.resume, temperature }, opts), "resume"),
+      req.profile,
+    );
   } else {
     coverLetter = validate(
       coverLetterSchema,
@@ -66,7 +86,7 @@ export async function generateDocuments(req, generate) {
   const [resume, coverLetter] = await Promise.all([
     want.has("resume")
       ? generate({ system, prompt: buildResumePrompt(ctx), schema: jsonSchemas.resume, temperature }).then((r) =>
-          validate(resumeSchema, r, "resume"),
+          pinFacts(validate(resumeSchema, r, "resume"), req.profile),
         )
       : null,
     want.has("coverLetter")

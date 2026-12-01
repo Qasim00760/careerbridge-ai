@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp, rateLimit } from "../server/app.js";
-import { inventedEntries, keywordCoverage, runChecks } from "../server/checks.js";
+import { inventedEntries, keywordCoverage, runChecks, unsupportedKeywords, unsupportedNumbers } from "../server/checks.js";
+import { pinFacts } from "../server/pipeline.js";
 import { cleanSchema, createGeminiGenerator, pickFlashModel, rankFlashModels } from "../server/gemini.js";
 import { buildCoverLetterPrompt, buildResumePrompt, fillTemplate, profileToText } from "../server/prompts.js";
 import { jsonSchemas, profileSchema } from "../server/schemas.js";
@@ -334,5 +335,34 @@ describe("Groq backup", () => {
     const generate = createFallbackGenerator([async () => { throw new ModelError("bad", 400); }, groq]);
     await expect(generate({})).rejects.toThrow("bad");
     expect(groq).not.toHaveBeenCalled();
+  });
+});
+
+describe("fact guards", () => {
+  const marketing = profileSchema.parse(samples[2].profile);
+
+  it("copies employers, dates and education from the profile, whatever the model wrote", () => {
+    const fromModel = {
+      ...resume,
+      skills: [" Facebook", "Canva"],
+      experience: [{ role: "Head of Social", company: "Chai Shai Cafe", location: "Lahore", dates: "2019 to now", bullets: ["Ran ads"] }],
+      education: [{ degree: "BBA Marketing", institution: "Karachi School of Business", dates: "2017 to 2021", details: "Graduated with a focus on marketing strategy." }],
+    };
+    const pinned = pinFacts(fromModel, marketing);
+    expect(pinned.experience[0]).toMatchObject({ role: "Social Media Executive", location: "Karachi", dates: "Jan 2023 to Present", bullets: ["Ran ads"] });
+    expect(pinned.education[0].details).toBe("");
+    expect(pinned.skills).toEqual(["Facebook", "Canva"]);
+  });
+
+  it("finds numbers the candidate never wrote", () => {
+    const src = "Grew followers from 8,000 to 31,000. Budget 150,000 PKR. 3 branches.";
+    expect(unsupportedNumbers("Grew followers from 8,000 to 31,000 across 3 branches since 2023", src)).toEqual([]);
+    expect(unsupportedNumbers("Raised sales by 30% for 3 branches", src)).toEqual(["30%"]);
+  });
+
+  it("finds job keywords used in the output that the profile does not support", () => {
+    expect(unsupportedKeywords(["Google Analytics 4", "Google Ads", "ROAS"], "Tracked results in Google Analytics 4 and Google Ads", "Google Analytics, Google Ads")).toEqual([
+      "Google Analytics 4",
+    ]);
   });
 });
