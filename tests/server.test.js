@@ -267,3 +267,58 @@ describe("POST /api/pdf", () => {
     expect((await request(app).post("/api/pdf").send({ html: "", css: "" })).status).toBe(400);
   });
 });
+
+describe("Groq backup", () => {
+  it("sends a strict JSON schema request and parses the answer", async () => {
+    const { createGroqGenerator } = await import("../server/groq.js");
+    let sent;
+    const fetchImpl = async (url, init) => {
+      sent = { url, body: JSON.parse(init.body), auth: init.headers.Authorization };
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+    };
+    const generate = createGroqGenerator({ apiKey: "k", fetchImpl });
+    expect(await generate({ system: "s", prompt: "p", schema: jsonSchemas.resume, temperature: 0.7 })).toEqual({ ok: true });
+    expect(sent.url).toContain("api.groq.com");
+    expect(sent.auth).toBe("Bearer k");
+    expect(sent.body.model).toBe("openai/gpt-oss-120b");
+    expect(sent.body.response_format.json_schema.strict).toBe(true);
+    expect(sent.body.response_format.json_schema.schema.$schema).toBeUndefined();
+    expect(sent.body.messages.map((m) => m.role)).toEqual(["system", "user"]);
+    expect(generate.modelName()).toBe("groq/openai/gpt-oss-120b");
+  });
+
+  it("turns a Groq rate limit into a clear error", async () => {
+    const { createGroqGenerator } = await import("../server/groq.js");
+    const generate = createGroqGenerator({ apiKey: "k", fetchImpl: async () => new Response("slow down", { status: 429 }) });
+    await expect(generate({ system: "", prompt: "", schema: {}, temperature: 0 })).rejects.toMatchObject({ status: 429 });
+  });
+
+  it("falls back to Groq when Gemini is out of quota, then rests Gemini for a minute", async () => {
+    const { createFallbackGenerator } = await import("../server/providers.js");
+    const { ModelError } = await import("../server/gemini.js");
+    let t = 0;
+    const gemini = vi.fn(async () => {
+      throw new ModelError("quota", 429);
+    });
+    gemini.modelName = () => "gemini-3.6-flash";
+    const groq = vi.fn(async () => ({ from: "groq" }));
+    groq.modelName = () => "groq/openai/gpt-oss-120b";
+    const generate = createFallbackGenerator([gemini, groq], { now: () => t });
+    expect(await generate({})).toEqual({ from: "groq" });
+    expect(generate.modelName()).toBe("groq/openai/gpt-oss-120b");
+    await generate({});
+    expect(gemini).toHaveBeenCalledTimes(1); // resting
+    t = 61_000;
+    await generate({});
+    expect(gemini).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not hide a bad request behind the backup", async () => {
+    const { createFallbackGenerator } = await import("../server/providers.js");
+    const { ModelError } = await import("../server/gemini.js");
+    const groq = vi.fn();
+    const generate = createFallbackGenerator([async () => { throw new ModelError("bad", 400); }, groq]);
+    await expect(generate({})).rejects.toThrow("bad");
+    expect(groq).not.toHaveBeenCalled();
+  });
+});

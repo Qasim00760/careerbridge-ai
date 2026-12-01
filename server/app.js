@@ -1,11 +1,12 @@
 import express from "express";
 import { rateLimit } from "./rate-limit.js";
 export { rateLimit };
-import { createGeminiGenerator, ModelError } from "./gemini.js";
+import { ModelError } from "./gemini.js";
+import { createDefaultGenerator } from "./providers.js";
 import { analyzeJob, generateDocuments, writeDocument } from "./pipeline.js";
 import { analyzeRequestSchema, generateRequestSchema, writeRequestSchema } from "./schemas.js";
 
-export function createApp({ generate = createGeminiGenerator(), limiter = rateLimit(), writeLimiter = rateLimit({ max: 36 }), before = [] } = {}) {
+export function createApp({ generate = createDefaultGenerator(), limiter = rateLimit(), writeLimiter = rateLimit({ max: 36 }), before = [] } = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", true);

@@ -10,6 +10,7 @@ https://careerbridge-ai.vercel.app
 
 - Node.js and Express for the API
 - Google Gemini through the `@google/genai` SDK, with JSON schema output
+- Groq (`openai/gpt-oss-120b`) as the backup model when Gemini is out of quota or overloaded
 - React, TypeScript and Vite for the web app
 - Zod for request and response validation
 - Vitest and Supertest for tests
@@ -37,8 +38,10 @@ npm run build && npm start  # production build served by Express on port 3001
 
 | Key | Example | Required |
 |---|---|---|
-| `GEMINI_API_KEY` | `AIza...` from [Google AI Studio](https://aistudio.google.com/apikey) | Yes |
-| `GEMINI_MODEL` | `gemini-flash-latest` | No |
+| `GEMINI_API_KEY` | `AIza...` from [Google AI Studio](https://aistudio.google.com/apikey) | At least one of the two keys |
+| `GROQ_API_KEY` | `gsk_...` from [Groq Console](https://console.groq.com/keys) | At least one of the two keys |
+| `GEMINI_MODEL` | `gemini-3.6-flash` (empty picks the newest Flash model) | No |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | No |
 | `PORT` | `3001` | No |
 | `CHROME_PATH` | `C:\Program Files\Google\Chrome\Application\chrome.exe` | Only for local PDF export outside Linux |
 
@@ -52,6 +55,8 @@ Each request makes three model calls. The prompts are plain text files in `promp
 
 1. **Read the job ad** (`analyze_job_prompt.txt`, temperature 0.2). The model extracts the title, company, must have and nice to have requirements, and the keywords an applicant tracking system would scan for, copied exactly as written in the ad.
 2. **Write the resume** (`resume_prompt.txt`) and **the cover letter** (`cover_letter_prompt.txt`) in parallel, at the temperature the user picks: 0.3, 0.7 or 1.0.
+
+Gemini answers first. If it is out of free quota or overloaded, the same request goes to Groq, and Gemini is skipped for a minute so the next requests do not wait on it. The page shows which model wrote the documents.
 
 Prompting techniques used:
 
@@ -85,7 +90,9 @@ There are 10 resume designs, each with its own layout, colours and fonts: Classi
 api/index.js           Vercel serverless entry for the Express app
 server/app.js          routes, validation, rate limit
 server/pipeline.js     the three step generation flow
-server/gemini.js       Gemini client, retries, error messages
+server/gemini.js       Gemini client, model fallback, error messages
+server/groq.js         Groq client used as the backup
+server/providers.js    tries Gemini, then Groq
 server/checks.js       keyword coverage and fact checks
 server/prompts.js      loads and fills the prompt templates
 server/pdf.js          PDF export with headless Chromium
